@@ -1,16 +1,17 @@
 package br.com.stockflow.application.services;
 
+import br.com.stockflow.application.dto.AlmoxarifeAutenticado;
 import br.com.stockflow.application.dto.HistoricoResponse;
 import br.com.stockflow.application.dto.MovimentacaoRequest;
 import br.com.stockflow.application.dto.MovimentacaoResponse;
+import br.com.stockflow.application.exceptions.RecursoNaoEncontradoException;
+import br.com.stockflow.application.exceptions.RegraNegocioException;
+import br.com.stockflow.application.ports.UsuarioLogadoPort;
+import br.com.stockflow.application.usecases.MovimentacaoUseCase;
 import br.com.stockflow.domain.entities.Almoxarife;
-import br.com.stockflow.domain.entities.Empresa;
 import br.com.stockflow.domain.entities.Item;
 import br.com.stockflow.domain.entities.Movimentacao;
 import br.com.stockflow.domain.entities.MovimentacaoHistorico;
-import br.com.stockflow.domain.entities.TipoMovimentacao;
-import br.com.stockflow.application.exceptions.RecursoNaoEncontradoException;
-import br.com.stockflow.application.exceptions.RegraNegocioException;
 import br.com.stockflow.domain.repository.AlmoxarifeRepository;
 import br.com.stockflow.domain.repository.ItemRepository;
 import br.com.stockflow.domain.repository.MovimentacaoHistoricoRepository;
@@ -20,173 +21,143 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Entradas e saídas de estoque. A validação de saldo mora no domínio
+ * (Item.darSaida); aqui o serviço orquestra a operação e grava a auditoria.
+ */
 @Service
-public class MovimentacaoService {
+public class MovimentacaoService implements MovimentacaoUseCase {
 
     private final MovimentacaoRepository movimentacaoRepository;
-    private final MovimentacaoHistoricoRepository historicoRepository;
+    private final MovimentacaoHistoricoRepository auditoriaRepository;
     private final ItemRepository itemRepository;
     private final AlmoxarifeRepository almoxarifeRepository;
-    private final EmpresaAtualService empresaAtualService;
+    private final UsuarioLogadoPort usuarioLogado;
 
     public MovimentacaoService(
             MovimentacaoRepository movimentacaoRepository,
-            MovimentacaoHistoricoRepository historicoRepository,
+            MovimentacaoHistoricoRepository auditoriaRepository,
             ItemRepository itemRepository,
             AlmoxarifeRepository almoxarifeRepository,
-            EmpresaAtualService empresaAtualService
+            UsuarioLogadoPort usuarioLogado
     ) {
         this.movimentacaoRepository = movimentacaoRepository;
-        this.historicoRepository = historicoRepository;
+        this.auditoriaRepository = auditoriaRepository;
         this.itemRepository = itemRepository;
         this.almoxarifeRepository = almoxarifeRepository;
-        this.empresaAtualService = empresaAtualService;
+        this.usuarioLogado = usuarioLogado;
     }
 
+    @Override
     @Transactional(readOnly = true)
     public List<MovimentacaoResponse> listar() {
-        Long empresaId = empresaAtualService.obterEmpresaAtual().getId();
-        return movimentacaoRepository.findAllByEmpresa_IdOrderByDataHoraDesc(empresaId).stream()
+        return movimentacaoRepository.findAllByEmpresaId(usuarioLogado.obter().empresaId()).stream()
                 .map(this::paraResposta)
                 .toList();
     }
 
+    @Override
     @Transactional(readOnly = true)
     public MovimentacaoResponse buscar(Long id) {
-        Long empresaId = empresaAtualService.obterEmpresaAtual().getId();
-        return paraResposta(obter(id, empresaId));
+        return paraResposta(daEmpresaAtual(id));
     }
 
+    @Override
     @Transactional
-    public MovimentacaoResponse criar(MovimentacaoRequest requisicao, Long almoxarifeAutenticadoId) {
-        Empresa empresa = empresaAtualService.obterEmpresaAtual();
-        Long empresaId = empresa.getId();
-        Item item = obterItemAtivo(requisicao.itemId(), empresaId);
-        Almoxarife almoxarife = obterAlmoxarifeAtivo(almoxarifeAutenticadoId, empresaId);
-        aplicar(item, requisicao.tipo(), requisicao.quantidade());
-        itemRepository.save(item);
+    public MovimentacaoResponse registrar(MovimentacaoRequest requisicao) {
+        Almoxarife responsavel = responsavelAtual();
+        Item item = itemAtivoDaEmpresa(requisicao.itemId(), responsavel.getEmpresa().getId());
 
         Movimentacao movimentacao = new Movimentacao();
-        preencher(movimentacao, item, almoxarife, empresa, requisicao);
+        movimentacao.setEmpresa(responsavel.getEmpresa());
+        movimentacao.setAlmoxarife(responsavel);
+        movimentacao.setItem(item);
+        movimentacao.setTipo(requisicao.tipo());
+        movimentacao.setQuantidade(requisicao.quantidade());
+        movimentacao.setObservacao(Normalizador.textoOpcional(requisicao.observacao()));
         movimentacao.setDataHora(LocalDateTime.now());
-        movimentacao.setAtiva(true);
-        movimentacao = movimentacaoRepository.save(movimentacao);
-        registrarHistorico(movimentacao, "CRIADA", almoxarife);
-        return paraResposta(movimentacao);
-    }
+        movimentacao.aplicarNoEstoque();
 
-    @Transactional
-    public MovimentacaoResponse atualizar(
-            Long id,
-            MovimentacaoRequest requisicao,
-            Long almoxarifeAutenticadoId
-    ) {
-        Empresa empresa = empresaAtualService.obterEmpresaAtual();
-        Long empresaId = empresa.getId();
-        Movimentacao movimentacao = obter(id, empresaId);
-        if (!movimentacao.isAtiva()) {
-            throw new RegraNegocioException("Uma movimentação cancelada não pode ser alterada.");
-        }
-
-        reverter(movimentacao);
-        Item item = obterItemAtivo(requisicao.itemId(), empresaId);
-        Almoxarife almoxarife = obterAlmoxarifeAtivo(almoxarifeAutenticadoId, empresaId);
-        aplicar(item, requisicao.tipo(), requisicao.quantidade());
         itemRepository.save(item);
-
-        preencher(movimentacao, item, almoxarife, empresa, requisicao);
         movimentacao = movimentacaoRepository.save(movimentacao);
-        registrarHistorico(movimentacao, "ATUALIZADA", almoxarife);
+        auditar(movimentacao, "CRIADA", responsavel);
         return paraResposta(movimentacao);
     }
 
+    @Override
     @Transactional
-    public void excluir(Long id, Long almoxarifeAutenticadoId) {
-        Empresa empresa = empresaAtualService.obterEmpresaAtual();
-        Long empresaId = empresa.getId();
-        Movimentacao movimentacao = obter(id, empresaId);
-        if (!movimentacao.isAtiva()) {
-            throw new RegraNegocioException("Esta movimentação já foi cancelada.");
-        }
+    public MovimentacaoResponse corrigir(Long id, MovimentacaoRequest requisicao) {
+        Almoxarife responsavel = responsavelAtual();
+        Movimentacao movimentacao = daEmpresaAtual(id);
+        exigirAtiva(movimentacao, "Uma movimentação cancelada não pode ser alterada.");
 
-        Almoxarife almoxarife = obterAlmoxarifeAtivo(almoxarifeAutenticadoId, empresaId);
-        reverter(movimentacao);
-        movimentacao.setAtiva(false);
-        movimentacaoRepository.save(movimentacao);
-        registrarHistorico(movimentacao, "CANCELADA", almoxarife);
+        movimentacao.estornarDoEstoque();
+        itemRepository.save(movimentacao.getItem());
+
+        Item novoItem = itemAtivoDaEmpresa(requisicao.itemId(), responsavel.getEmpresa().getId());
+        movimentacao.setItem(novoItem);
+        movimentacao.setTipo(requisicao.tipo());
+        movimentacao.setQuantidade(requisicao.quantidade());
+        movimentacao.setObservacao(Normalizador.textoOpcional(requisicao.observacao()));
+        movimentacao.aplicarNoEstoque();
+
+        itemRepository.save(novoItem);
+        movimentacao = movimentacaoRepository.save(movimentacao);
+        auditar(movimentacao, "ATUALIZADA", responsavel);
+        return paraResposta(movimentacao);
     }
 
+    @Override
+    @Transactional
+    public void cancelar(Long id) {
+        Almoxarife responsavel = responsavelAtual();
+        Movimentacao movimentacao = daEmpresaAtual(id);
+        exigirAtiva(movimentacao, "Esta movimentação já foi cancelada.");
+
+        movimentacao.estornarDoEstoque();
+        movimentacao.setAtiva(false);
+        itemRepository.save(movimentacao.getItem());
+        movimentacaoRepository.save(movimentacao);
+        auditar(movimentacao, "CANCELADA", responsavel);
+    }
+
+    @Override
     @Transactional(readOnly = true)
-    public List<HistoricoResponse> listarHistorico() {
-        Long empresaId = empresaAtualService.obterEmpresaAtual().getId();
-        return historicoRepository.findAllByEmpresa_IdOrderByDataHoraDesc(empresaId).stream()
+    public List<HistoricoResponse> listarAuditoria() {
+        return auditoriaRepository.findAllByEmpresaId(usuarioLogado.obter().empresaId()).stream()
                 .map(this::paraResposta)
                 .toList();
     }
 
-    private void aplicar(Item item, TipoMovimentacao tipo, int quantidade) {
-        if (tipo == TipoMovimentacao.SAIDA && quantidade > item.getQuantidadeEstoque()) {
-            throw new RegraNegocioException(
-                    "A saída solicitada é maior que o saldo disponível (" + item.getQuantidadeEstoque() + ")."
-            );
-        }
-
-        int ajuste = tipo == TipoMovimentacao.ENTRADA ? quantidade : -quantidade;
-        item.setQuantidadeEstoque(item.getQuantidadeEstoque() + ajuste);
-    }
-
-    private void reverter(Movimentacao movimentacao) {
-        Item item = movimentacao.getItem();
-        int ajuste = movimentacao.getTipo() == TipoMovimentacao.ENTRADA
-                ? -movimentacao.getQuantidade()
-                : movimentacao.getQuantidade();
-        int saldoRevertido = item.getQuantidadeEstoque() + ajuste;
-        if (saldoRevertido < 0) {
-            throw new RegraNegocioException(
-                    "Não é possível cancelar esta entrada: parte do saldo já foi retirada."
-            );
-        }
-        item.setQuantidadeEstoque(saldoRevertido);
-        itemRepository.save(item);
-    }
-
-    private void preencher(
-            Movimentacao destino,
-            Item item,
-            Almoxarife almoxarife,
-            Empresa empresa,
-            MovimentacaoRequest requisicao
-    ) {
-        destino.setItem(item);
-        destino.setAlmoxarife(almoxarife);
-        destino.setEmpresa(empresa);
-        destino.setTipo(requisicao.tipo());
-        destino.setQuantidade(requisicao.quantidade());
-        destino.setObservacao(limpar(requisicao.observacao()));
-    }
-
-    private void registrarHistorico(Movimentacao movimentacao, String acao, Almoxarife almoxarife) {
+    /** Auditoria automática: o cliente da API nunca informa quem fez nem quando. */
+    private void auditar(Movimentacao movimentacao, String acao, Almoxarife responsavel) {
         MovimentacaoHistorico registro = new MovimentacaoHistorico();
         registro.setMovimentacaoId(movimentacao.getId());
         registro.setAcao(acao);
         registro.setTipo(movimentacao.getTipo().name());
         registro.setItemNome(movimentacao.getItem().getNome());
         registro.setQuantidade(movimentacao.getQuantidade());
-        registro.setAlmoxarifeId(almoxarife.getId());
-        registro.setAlmoxarifeNome(almoxarife.getNome());
+        registro.setAlmoxarifeId(responsavel.getId());
+        registro.setAlmoxarifeNome(responsavel.getNome());
         registro.setEmpresa(movimentacao.getEmpresa());
         registro.setDataHora(LocalDateTime.now());
         registro.setObservacao(movimentacao.getObservacao());
-        historicoRepository.save(registro);
+        auditoriaRepository.save(registro);
     }
 
-    private Movimentacao obter(Long id, Long empresaId) {
-        return movimentacaoRepository.findByIdAndEmpresa_Id(id, empresaId)
+    private Almoxarife responsavelAtual() {
+        AlmoxarifeAutenticado atual = usuarioLogado.obter();
+        return almoxarifeRepository.findByIdAndEmpresaId(atual.id(), atual.empresaId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Almoxarife autenticado não encontrado."));
+    }
+
+    private Movimentacao daEmpresaAtual(Long id) {
+        return movimentacaoRepository.findByIdAndEmpresaId(id, usuarioLogado.obter().empresaId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Movimentação não encontrada."));
     }
 
-    private Item obterItemAtivo(Long id, Long empresaId) {
-        Item item = itemRepository.findByIdAndEmpresa_Id(id, empresaId)
+    private Item itemAtivoDaEmpresa(Long itemId, Long empresaId) {
+        Item item = itemRepository.findByIdAndEmpresaId(itemId, empresaId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Item não encontrado."));
         if (!item.isAtivo()) {
             throw new RegraNegocioException("Selecione um item ativo.");
@@ -194,13 +165,10 @@ public class MovimentacaoService {
         return item;
     }
 
-    private Almoxarife obterAlmoxarifeAtivo(Long id, Long empresaId) {
-        Almoxarife almoxarife = almoxarifeRepository.findByIdAndEmpresa_Id(id, empresaId)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Almoxarife não encontrado."));
-        if (!almoxarife.isAtivo()) {
-            throw new RegraNegocioException("Selecione um almoxarife ativo.");
+    private void exigirAtiva(Movimentacao movimentacao, String mensagem) {
+        if (!movimentacao.isAtiva()) {
+            throw new RegraNegocioException(mensagem);
         }
-        return almoxarife;
     }
 
     private MovimentacaoResponse paraResposta(Movimentacao movimentacao) {
@@ -231,9 +199,5 @@ public class MovimentacaoService {
                 registro.getDataHora(),
                 registro.getObservacao()
         );
-    }
-
-    private String limpar(String texto) {
-        return texto == null || texto.isBlank() ? null : texto.trim();
     }
 }
