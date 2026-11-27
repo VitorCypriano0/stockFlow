@@ -1,5 +1,7 @@
 package br.com.stockflow.application.dto;
 
+import br.com.stockflow.domain.entities.Perfil;
+
 public record AlmoxarifeResponse(
         Long id,
         String nome,
@@ -8,6 +10,8 @@ public record AlmoxarifeResponse(
         String telefone,
         boolean ativo,
         boolean bloqueado,
-        String role
+        Perfil perfil,
+        Long empresaId,
+        String empresaNome
 ) {
 }
