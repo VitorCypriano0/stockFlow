@@ -48,7 +48,7 @@ public class FornecedorService {
         Empresa empresa = empresaRepository.findById(empresaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empresa não encontrada."));
         String cnpj = cnpjNormalizado(requisicao.cnpj());
-        garantirCnpjLivre(cnpj, null);
+        garantirCnpjLivre(cnpj, null, empresaId);
 
         Fornecedor fornecedor = new Fornecedor();
         fornecedor.setEmpresa(empresa);
@@ -59,8 +59,9 @@ public class FornecedorService {
     @Transactional
     public FornecedorResponse atualizar(Long id, FornecedorRequest requisicao) {
         Fornecedor fornecedor = daEmpresaAtual(id);
+        Long empresaId = usuarioLogado.obter().empresaId();
         String cnpj = cnpjNormalizado(requisicao.cnpj());
-        garantirCnpjLivre(cnpj, id);
+        garantirCnpjLivre(cnpj, id, empresaId);
         preencher(fornecedor, requisicao, cnpj);
         return paraResposta(repository.save(fornecedor));
     }
@@ -77,13 +78,13 @@ public class FornecedorService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Fornecedor não encontrado."));
     }
 
-    private void garantirCnpjLivre(String cnpj, Long idAtual) {
+    private void garantirCnpjLivre(String cnpj, Long idAtual, Long empresaId) {
         if (cnpj == null) {
             return;
         }
         boolean cnpjEmUso = idAtual == null
-                ? repository.existsByCnpjIgnoreCase(cnpj)
-                : repository.existsByCnpjIgnoreCaseAndIdNot(cnpj, idAtual);
+                ? repository.existsByCnpjIgnoreCaseAndEmpresa_Id(cnpj, empresaId)
+                : repository.existsByCnpjIgnoreCaseAndEmpresa_IdAndIdNot(cnpj, empresaId, idAtual);
         if (cnpjEmUso) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta empresa já tem um fornecedor com este CNPJ.");
         }

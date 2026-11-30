@@ -9,9 +9,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface FornecedorRepository extends JpaRepository<Fornecedor, Long> {
 
-    boolean existsByCnpjIgnoreCase(String cnpj);
+    boolean existsByCnpjIgnoreCaseAndEmpresa_Id(String cnpj, Long empresaId);
 
-    boolean existsByCnpjIgnoreCaseAndIdNot(String cnpj, Long id);
+    boolean existsByCnpjIgnoreCaseAndEmpresa_IdAndIdNot(String cnpj, Long empresaId, Long id);
 
     List<Fornecedor> findAllByEmpresa_IdOrderByNomeAsc(Long empresaId);
 

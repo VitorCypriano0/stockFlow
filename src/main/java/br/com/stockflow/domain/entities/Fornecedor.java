@@ -9,12 +9,15 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "fornecedores")
+@Table(name = "fornecedores", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_fornecedores_empresa_cnpj", columnNames = {"empresa_id", "cnpj"})
+})
 @Getter
 @Setter
 @NoArgsConstructor
@@ -27,7 +30,7 @@ public class Fornecedor {
     @Column(nullable = false)
     private String nome;
 
-    @Column(unique = true)
+    @Column
     private String cnpj;
 
     private String contato;

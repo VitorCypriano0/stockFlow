@@ -58,7 +58,7 @@ public class ItemService {
         Empresa empresa = empresaRepository.findById(empresaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empresa não encontrada."));
         String codigo = codigoNormalizado(requisicao.codigo());
-        if (itemRepository.existsByCodigoIgnoreCase(codigo)) {
+        if (itemRepository.existsByCodigoIgnoreCaseAndEmpresa_Id(codigo, empresaId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe um item com este código.");
         }
 
@@ -73,7 +73,7 @@ public class ItemService {
         Item item = daEmpresaAtual(id);
         Long empresaId = item.getEmpresa().getId();
         String codigo = codigoNormalizado(requisicao.codigo());
-        if (itemRepository.existsByCodigoIgnoreCaseAndIdNot(codigo, id)) {
+        if (itemRepository.existsByCodigoIgnoreCaseAndEmpresa_IdAndIdNot(codigo, empresaId, id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Outro item já usa este código.");
         }
         preencher(item, requisicao, codigo, empresaId);
