@@ -32,7 +32,7 @@ public class InstalacaoService {
             AlmoxarifeRepository almoxarifeRepository,
             EmpresaRepository empresaRepository,
             CadastroEmpresaService cadastroEmpresa,
-            @Value("${app.bootstrap.key:}") String chaveInstalacao
+            @Value("${APP_BOOTSTRAP_KEY:${app.bootstrap.key:}}") String chaveInstalacao
     ) {
         this.almoxarifeRepository = almoxarifeRepository;
         this.empresaRepository = empresaRepository;
@@ -52,7 +52,7 @@ public class InstalacaoService {
     public void validarChave(String chaveRecebida) {
         if (!chaveConfigurada()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "A instalação está desabilitada: defina app.bootstrap.key (mínimo de 32 caracteres) e reinicie a API.");
+                    "A instalação está desabilitada: defina APP_BOOTSTRAP_KEY (ou app.bootstrap.key) com pelo menos 32 caracteres e reinicie a API.");
         }
         byte[] esperada = chaveInstalacao.getBytes(StandardCharsets.UTF_8);
         byte[] recebida = chaveRecebida == null ? new byte[0] : chaveRecebida.getBytes(StandardCharsets.UTF_8);
@@ -62,11 +62,16 @@ public class InstalacaoService {
         }
     }
 
+    @Transactional
     public synchronized EmpresaAdministradorResponse criarEmpresaComAdministrador(
             String chaveRecebida,
             EmpresaAdministradorRequest requisicao
     ) {
         validarChave(chaveRecebida);
+        if (almoxarifeRepository.existsByRole("ROLE_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "O bootstrap já foi concluído. Já existe um administrador no sistema.");
+        }
         return cadastroEmpresa.abrirEmpresa(requisicao);
     }
 

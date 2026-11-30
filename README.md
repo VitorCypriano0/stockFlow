@@ -24,7 +24,7 @@ Abra `/login` e use a opção **Criar conta** para registrar uma empresa e sua p
 
 - `POST /api/auth/registrar`: cria uma empresa com sua primeira conta administradora ou ativa um registro antigo sem senha.
 - `POST /api/auth/login`: valida e-mail e senha e devolve um token JWT do tipo Bearer.
-- `POST /api/bootstrap/admin`: cria a primeira empresa e o primeiro administrador usando a propriedade `app.bootstrap.key`; só fica disponível enquanto não houver administrador no banco.
+- `POST /api/bootstrap/admin`: cria a primeira empresa e o primeiro administrador usando a variável de ambiente `APP_BOOTSTRAP_KEY`; só fica disponível enquanto não houver administrador no banco.
 - As rotas de negócio exigem `Authorization: Bearer <token>` e isolam os dados por empresa. O gerenciamento de almoxarifes é restrito a administradores.
 
 As senhas são gravadas como hash BCrypt. Cada token emitido é registrado no banco e validado contra esse registro; o logout remove a sessão correspondente.
@@ -33,7 +33,14 @@ No frontend, o token e os dados do usuário ficam na store Redux em memória; at
 
 ### Configuração inicial pela aplicação JavaFX
 
-Com a API em execução, preencha `app.bootstrap.key` em `src/main/resources/application.properties` com pelo menos 32 caracteres e reinicie o backend. Na pasta `back`, rode `mvn javafx:run` e informe a mesma chave e os dados da empresa e do administrador. Depois da criação, apague o valor da propriedade e reinicie a API. Veja [back/README.md](back/README.md) para detalhes.
+Defina `APP_BOOTSTRAP_KEY` no ambiente usado para iniciar a API, com uma chave aleatória de pelo menos 32 caracteres. No PowerShell, defina a variável na mesma sessão antes de iniciar o backend:
+
+```powershell
+$env:APP_BOOTSTRAP_KEY = Read-Host "Digite uma chave aleatória com pelo menos 32 caracteres"
+.\mvnw.cmd spring-boot:run
+```
+
+No IntelliJ, a variável também pode ser definida em **Run Configuration > Environment variables**. Na pasta `back`, rode `mvn javafx:run` e informe no aplicativo JavaFX a mesma chave e os dados da empresa e do administrador. O endpoint de bootstrap recusa novas inicializações depois que já existe um administrador. Para remover a chave do processo, pare a API, limpe `APP_BOOTSTRAP_KEY` do ambiente e reinicie-a. Veja [back/README.md](back/README.md) para detalhes.
 
 ## Documentação da API
 
