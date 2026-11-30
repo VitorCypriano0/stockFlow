@@ -17,6 +17,7 @@ interface ItemFormState {
   nome: string;
   descricao: string;
   unidade: string;
+  ncm: string;
   estoqueMinimo: string;
   fornecedorId: string;
 }
@@ -26,6 +27,7 @@ const formularioVazio: ItemFormState = {
   nome: "",
   descricao: "",
   unidade: "UN",
+  ncm: "",
   estoqueMinimo: "0",
   fornecedorId: "",
 };
@@ -58,6 +60,7 @@ export default function ItemForm({ id }: ItemFormProps) {
             nome: item.nome,
             descricao: item.descricao ?? "",
             unidade: item.unidade,
+            ncm: item.ncmCodigo ?? "",
             estoqueMinimo: String(item.estoqueMinimo),
             fornecedorId: String(item.fornecedorId),
           });
@@ -88,6 +91,7 @@ export default function ItemForm({ id }: ItemFormProps) {
       nome: formulario.nome.trim(),
       descricao: formulario.descricao.trim() || null,
       unidade: formulario.unidade.trim(),
+      ncm: formulario.ncm.trim() || null,
       estoqueMinimo: Number(formulario.estoqueMinimo),
       fornecedorId: Number(formulario.fornecedorId),
     };
@@ -155,6 +159,22 @@ export default function ItemForm({ id }: ItemFormProps) {
             }
             placeholder="UN, KG, L..."
             required
+          />
+        </Field>
+        <Field
+          label="Código NCM"
+          descricao="Opcional. Ao salvar, o código é consultado na BrasilAPI. Informe 8 dígitos, com ou sem pontos."
+        >
+          <input
+            className={fieldClasses}
+            value={formulario.ncm}
+            onChange={(event) =>
+              setFormulario({ ...formulario, ncm: event.target.value })
+            }
+            inputMode="numeric"
+            maxLength={10}
+            placeholder="8471.30.12"
+            autoComplete="off"
           />
         </Field>
         <Field label="Estoque mínimo">
@@ -232,7 +252,11 @@ export default function ItemForm({ id }: ItemFormProps) {
           disabled={salvando || fornecedores.length === 0}
           className="min-h-10 rounded-xl bg-emerald-800 px-5 text-sm font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {salvando ? "Salvando..." : "Salvar item"}
+          {salvando
+            ? formulario.ncm.trim()
+              ? "Validando NCM e salvando..."
+              : "Salvando..."
+            : "Salvar item"}
         </button>
       </div>
     </form>

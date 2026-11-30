@@ -50,6 +50,8 @@ export interface Item {
   nome: string;
   descricao: string | null;
   unidade: string;
+  ncmCodigo: string | null;
+  ncmDescricao: string | null;
   quantidadeEstoque: number;
   estoqueMinimo: number;
   fornecedorId: number;
@@ -62,6 +64,7 @@ export interface ItemInput {
   nome: string;
   descricao: string | null;
   unidade: string;
+  ncm: string | null;
   estoqueMinimo: number;
   fornecedorId: number;
 }

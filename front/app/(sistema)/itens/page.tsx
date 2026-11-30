@@ -55,11 +55,12 @@ export default function ItensPage() {
       ) : null}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] text-left text-sm">
+          <table className="w-full min-w-[1000px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-5 py-3.5">Código</th>
                 <th className="px-5 py-3.5">Item</th>
+                <th className="px-5 py-3.5">NCM</th>
                 <th className="px-5 py-3.5">Fornecedor</th>
                 <th className="px-5 py-3.5">Saldo</th>
                 <th className="px-5 py-3.5">Mínimo</th>
@@ -76,6 +77,20 @@ export default function ItensPage() {
                     <td className="px-5 py-4 font-semibold text-slate-900">
                       {item.nome}
                       <span className="ml-2 text-xs font-normal text-slate-500">({item.unidade})</span>
+                    </td>
+                    <td className="max-w-64 px-5 py-4">
+                      {item.ncmCodigo ? (
+                        <>
+                          <span className="font-mono text-xs">{item.ncmCodigo}</span>
+                          {item.ncmDescricao ? (
+                            <span className="mt-1 block truncate text-xs text-slate-500" title={item.ncmDescricao}>
+                              {item.ncmDescricao}
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
                     </td>
                     <td className="px-5 py-4">{item.fornecedorNome}</td>
                     <td className={"px-5 py-4 font-semibold " + (estoqueBaixo && item.ativo ? "text-amber-700" : "text-slate-800")}>
@@ -100,10 +115,10 @@ export default function ItensPage() {
                 );
               })}
               {!carregando && itens.length === 0 ? (
-                <tr><td colSpan={7} className="px-5 py-12 text-center text-slate-500">Nenhum item cadastrado.</td></tr>
+                <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-500">Nenhum item cadastrado.</td></tr>
               ) : null}
               {carregando ? (
-                <tr><td colSpan={7} className="px-5 py-12 text-center text-slate-500">Carregando...</td></tr>
+                <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-500">Carregando...</td></tr>
               ) : null}
             </tbody>
           </table>
