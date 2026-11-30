@@ -3,8 +3,11 @@ package br.com.stockflow.domain.repository;
 import br.com.stockflow.domain.entities.Fornecedor;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
-public interface FornecedorRepository {
+@Repository
+public interface FornecedorRepository extends JpaRepository<Fornecedor, Long> {
 
     boolean existsByCnpjIgnoreCase(String cnpj);
 
@@ -15,8 +18,4 @@ public interface FornecedorRepository {
     Optional<Fornecedor> findByIdAndEmpresa_Id(Long id, Long empresaId);
 
     List<Fornecedor> findAllByEmpresaIsNull();
-
-    Fornecedor save(Fornecedor fornecedor);
-
-    List<Fornecedor> saveAll(List<Fornecedor> fornecedores);
 }

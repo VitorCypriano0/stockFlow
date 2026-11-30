@@ -1,7 +1,7 @@
 package br.com.stockflow.presentation;
 
-import br.com.stockflow.application.dto.FornecedorRequest;
-import br.com.stockflow.application.dto.FornecedorResponse;
+import br.com.stockflow.application.DTOs.FornecedorRequest;
+import br.com.stockflow.application.DTOs.FornecedorResponse;
 import br.com.stockflow.application.services.FornecedorService;
 import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -53,7 +53,7 @@ public class FornecedorController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> excluir(@PathVariable Long id) {
-        service.excluir(id);
+        service.desativar(id);
         return ResponseEntity.noContent().build();
     }
 }

@@ -48,8 +48,9 @@ api.interceptors.response.use(
 );
 
 export function mensagemDeErro(erro: unknown, alternativa: string): string {
-  if (axios.isAxiosError<{ mensagem?: string }>(erro)) {
-    return erro.response?.data?.mensagem ?? alternativa;
+  if (axios.isAxiosError<{ mensagem?: string; message?: string; detail?: string }>(erro)) {
+    const dados = erro.response?.data;
+    return dados?.mensagem ?? dados?.detail ?? dados?.message ?? alternativa;
   }
   return alternativa;
 }

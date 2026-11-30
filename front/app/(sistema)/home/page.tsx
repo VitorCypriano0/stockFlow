@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import PageHeader from "@/app/components/PageHeader";
-import { useAppDispatch, useAppSelector } from "@/app/redux/hooks";
+import { useAppDispatch, useAppSelector } from "@/app/redux/StoreProvider";
 import { carregarDashboard } from "@/app/redux/slices/dashboardSlice";
-import { formatarDataHora } from "@/app/lib/format";
+import { formatarDataHora } from "@/app/services/formatService";
 
 export default function HomePage() {
   const dispatch = useAppDispatch();

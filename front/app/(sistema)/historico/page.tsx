@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import PageHeader from "@/app/components/PageHeader";
 import api, { mensagemDeErro } from "@/app/services/api";
-import { formatarDataHora } from "@/app/lib/format";
+import { formatarDataHora } from "@/app/services/formatService";
 import type { RegistroHistorico } from "@/app/types/stockflow";
 
 export default function HistoricoPage() {

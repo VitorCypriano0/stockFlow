@@ -1,13 +1,10 @@
 package br.com.stockflow.application.services;
 
-import br.com.stockflow.application.dto.AlmoxarifeAutenticado;
-import br.com.stockflow.application.dto.HistoricoResponse;
-import br.com.stockflow.application.dto.MovimentacaoRequest;
-import br.com.stockflow.application.dto.MovimentacaoResponse;
-import br.com.stockflow.application.exceptions.RecursoNaoEncontradoException;
-import br.com.stockflow.application.exceptions.RegraNegocioException;
-import br.com.stockflow.application.ports.UsuarioLogadoPort;
-import br.com.stockflow.application.usecases.MovimentacaoUseCase;
+import br.com.stockflow.application.DTOs.AlmoxarifeAutenticado;
+import br.com.stockflow.application.DTOs.HistoricoResponse;
+import br.com.stockflow.application.DTOs.MovimentacaoRequest;
+import br.com.stockflow.application.DTOs.MovimentacaoResponse;
+import br.com.stockflow.domain.interfaces.UsuarioLogadoPort;
 import br.com.stockflow.domain.entities.Almoxarife;
 import br.com.stockflow.domain.entities.Item;
 import br.com.stockflow.domain.entities.Movimentacao;
@@ -20,13 +17,15 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Entradas e saídas de estoque. A validação de saldo mora no domínio
  * (Item.darSaida); aqui o serviço orquestra a operação e grava a auditoria.
  */
 @Service
-public class MovimentacaoService implements MovimentacaoUseCase {
+public class MovimentacaoService {
 
     private final MovimentacaoRepository movimentacaoRepository;
     private final MovimentacaoHistoricoRepository auditoriaRepository;
@@ -48,21 +47,18 @@ public class MovimentacaoService implements MovimentacaoUseCase {
         this.usuarioLogado = usuarioLogado;
     }
 
-    @Override
     @Transactional(readOnly = true)
     public List<MovimentacaoResponse> listar() {
-        return movimentacaoRepository.findAllByEmpresaId(usuarioLogado.obter().empresaId()).stream()
+        return movimentacaoRepository.findAllByEmpresa_IdOrderByDataHoraDesc(usuarioLogado.obter().empresaId()).stream()
                 .map(this::paraResposta)
                 .toList();
     }
 
-    @Override
     @Transactional(readOnly = true)
     public MovimentacaoResponse buscar(Long id) {
         return paraResposta(daEmpresaAtual(id));
     }
 
-    @Override
     @Transactional
     public MovimentacaoResponse registrar(MovimentacaoRequest requisicao) {
         Almoxarife responsavel = responsavelAtual();
@@ -84,7 +80,6 @@ public class MovimentacaoService implements MovimentacaoUseCase {
         return paraResposta(movimentacao);
     }
 
-    @Override
     @Transactional
     public MovimentacaoResponse corrigir(Long id, MovimentacaoRequest requisicao) {
         Almoxarife responsavel = responsavelAtual();
@@ -107,7 +102,6 @@ public class MovimentacaoService implements MovimentacaoUseCase {
         return paraResposta(movimentacao);
     }
 
-    @Override
     @Transactional
     public void cancelar(Long id) {
         Almoxarife responsavel = responsavelAtual();
@@ -121,10 +115,9 @@ public class MovimentacaoService implements MovimentacaoUseCase {
         auditar(movimentacao, "CANCELADA", responsavel);
     }
 
-    @Override
     @Transactional(readOnly = true)
     public List<HistoricoResponse> listarAuditoria() {
-        return auditoriaRepository.findAllByEmpresaId(usuarioLogado.obter().empresaId()).stream()
+        return auditoriaRepository.findAllByEmpresa_IdOrderByDataHoraDesc(usuarioLogado.obter().empresaId()).stream()
                 .map(this::paraResposta)
                 .toList();
     }
@@ -147,27 +140,27 @@ public class MovimentacaoService implements MovimentacaoUseCase {
 
     private Almoxarife responsavelAtual() {
         AlmoxarifeAutenticado atual = usuarioLogado.obter();
-        return almoxarifeRepository.findByIdAndEmpresaId(atual.id(), atual.empresaId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Almoxarife autenticado não encontrado."));
+        return almoxarifeRepository.findByIdAndEmpresa_Id(atual.id(), atual.empresaId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Almoxarife autenticado não encontrado."));
     }
 
     private Movimentacao daEmpresaAtual(Long id) {
-        return movimentacaoRepository.findByIdAndEmpresaId(id, usuarioLogado.obter().empresaId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Movimentação não encontrada."));
+        return movimentacaoRepository.findByIdAndEmpresa_Id(id, usuarioLogado.obter().empresaId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Movimentação não encontrada."));
     }
 
     private Item itemAtivoDaEmpresa(Long itemId, Long empresaId) {
-        Item item = itemRepository.findByIdAndEmpresaId(itemId, empresaId)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Item não encontrado."));
+        Item item = itemRepository.findByIdAndEmpresa_Id(itemId, empresaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item não encontrado."));
         if (!item.isAtivo()) {
-            throw new RegraNegocioException("Selecione um item ativo.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecione um item ativo.");
         }
         return item;
     }
 
     private void exigirAtiva(Movimentacao movimentacao, String mensagem) {
         if (!movimentacao.isAtiva()) {
-            throw new RegraNegocioException(mensagem);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, mensagem);
         }
     }
 

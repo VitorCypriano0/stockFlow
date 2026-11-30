@@ -1,7 +1,7 @@
 package br.com.stockflow.presentation;
 
-import br.com.stockflow.application.dto.BootstrapRequest;
-import br.com.stockflow.application.dto.BootstrapResponse;
+import br.com.stockflow.application.DTOs.BootstrapRequest;
+import br.com.stockflow.application.DTOs.BootstrapResponse;
 import br.com.stockflow.application.services.BootstrapService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;

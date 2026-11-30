@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import FormMessage from "@/app/components/FormMessage";
 import { Field, fieldClasses } from "@/app/components/Field";
 import api, { mensagemDeErro } from "@/app/services/api";
-import { cpfValido } from "@/app/lib/cpf";
+import { cpfValido } from "@/app/services/cpfService";
 import type { Almoxarife, AlmoxarifeInput } from "@/app/types/stockflow";
 
 interface AlmoxarifeFormProps {

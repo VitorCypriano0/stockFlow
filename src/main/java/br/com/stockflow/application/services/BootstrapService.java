@@ -1,48 +1,41 @@
 package br.com.stockflow.application.services;
 
-import br.com.stockflow.application.dto.BootstrapRequest;
-import br.com.stockflow.application.dto.BootstrapResponse;
-import br.com.stockflow.application.exceptions.CredenciaisInvalidasException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
+import br.com.stockflow.application.DTOs.BootstrapRequest;
+import br.com.stockflow.application.DTOs.BootstrapResponse;
+import br.com.stockflow.application.DTOs.EmpresaAdministradorRequest;
+import br.com.stockflow.application.DTOs.EmpresaAdministradorResponse;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class BootstrapService {
 
-    private final AlmoxarifeService almoxarifeService;
-    private final String chaveConfigurada;
+    private final InstalacaoService instalacaoService;
 
-    public BootstrapService(
-            AlmoxarifeService almoxarifeService,
-            @Value("${app.bootstrap.key:}") String chaveConfigurada
-    ) {
-        this.almoxarifeService = almoxarifeService;
-        this.chaveConfigurada = chaveConfigurada;
+    public BootstrapService(InstalacaoService instalacaoService) {
+        this.instalacaoService = instalacaoService;
     }
 
     public synchronized BootstrapResponse criarAdministrador(
             String chaveRecebida,
             BootstrapRequest requisicao
     ) {
-        byte[] chaveEsperada = chaveConfigurada.getBytes(StandardCharsets.UTF_8);
-        if (chaveConfigurada.length() < 32 || chaveEsperada.length < 32) {
-            throw new ResponseStatusException(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    "O bootstrap está desabilitado. Configure app.bootstrap.key com pelo menos 32 caracteres em application.properties."
-            );
-        }
-
-        byte[] chaveInformada = chaveRecebida == null
-                ? new byte[0]
-                : chaveRecebida.getBytes(StandardCharsets.UTF_8);
-        if (!MessageDigest.isEqual(chaveEsperada, chaveInformada)) {
-            throw new CredenciaisInvalidasException("Chave de bootstrap inválida.");
-        }
-
-        return almoxarifeService.criarAdministradorInicial(requisicao);
+        EmpresaAdministradorResponse criada = instalacaoService.criarEmpresaComAdministrador(
+                chaveRecebida,
+                new EmpresaAdministradorRequest(
+                        requisicao.empresaNome(),
+                        requisicao.nome(),
+                        requisicao.cpf(),
+                        requisicao.email(),
+                        requisicao.telefone(),
+                        requisicao.senha()
+                )
+        );
+        return new BootstrapResponse(
+                criada.empresaId(),
+                criada.empresaNome(),
+                criada.administradorId(),
+                criada.administradorNome(),
+                criada.administradorEmail()
+        );
     }
 }

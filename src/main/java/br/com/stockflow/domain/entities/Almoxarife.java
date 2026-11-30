@@ -1,6 +1,5 @@
 package br.com.stockflow.domain.entities;
 
-import br.com.stockflow.application.dto.AlmoxarifeRequest;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -10,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import lombok.Getter;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
@@ -65,11 +65,18 @@ public class Almoxarife implements UserDetails {
     @JoinColumn(name = "empresa_id")
     private Empresa empresa;
 
-    public Almoxarife(AlmoxarifeRequest requisicao) {
-        this.nome = requisicao.nome();
-        this.cpf = requisicao.cpf();
-        this.email = requisicao.email();
-        this.telefone = requisicao.telefone();
+    @Transient
+    public Perfil getPerfil() {
+        return "ROLE_ADMIN".equals(role) ? Perfil.ADMIN : Perfil.ALMOXARIFE;
+    }
+
+    @Transient
+    public void setPerfil(Perfil perfil) {
+        this.role = perfil == Perfil.ADMIN ? "ROLE_ADMIN" : "ROLE_USER";
+    }
+
+    public boolean podeAcessar() {
+        return ativo && !bloqueado;
     }
 
     @Override

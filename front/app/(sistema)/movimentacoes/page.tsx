@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import PageHeader from "@/app/components/PageHeader";
 import StatusPill from "@/app/components/StatusPill";
 import api, { mensagemDeErro } from "@/app/services/api";
-import { formatarDataHora } from "@/app/lib/format";
+import { formatarDataHora } from "@/app/services/formatService";
 import type { Movimentacao } from "@/app/types/stockflow";
 
 export default function MovimentacoesPage() {

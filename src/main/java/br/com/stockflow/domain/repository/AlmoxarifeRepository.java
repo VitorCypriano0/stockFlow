@@ -3,10 +3,11 @@ package br.com.stockflow.domain.repository;
 import br.com.stockflow.domain.entities.Almoxarife;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
-public interface AlmoxarifeRepository {
-
-    Optional<Almoxarife> findById(Long id);
+@Repository
+public interface AlmoxarifeRepository extends JpaRepository<Almoxarife, Long> {
 
     boolean existsByCpfIgnoreCase(String cpf);
 
@@ -18,8 +19,6 @@ public interface AlmoxarifeRepository {
 
     boolean existsByRole(String role);
 
-    boolean existsByRoleAndEmpresa_Id(String role, Long empresaId);
-
     Optional<Almoxarife> findByEmailIgnoreCase(String email);
 
     List<Almoxarife> findAllByEmpresa_IdOrderByNomeAsc(Long empresaId);
@@ -28,7 +27,5 @@ public interface AlmoxarifeRepository {
 
     List<Almoxarife> findAllByEmpresaIsNull();
 
-    Almoxarife save(Almoxarife almoxarife);
-
-    List<Almoxarife> saveAll(List<Almoxarife> almoxarifes);
+    Optional<Almoxarife> findFirstByRoleAndAtivoTrueOrderByIdAsc(String role);
 }

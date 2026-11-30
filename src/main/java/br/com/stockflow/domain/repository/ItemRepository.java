@@ -3,8 +3,11 @@ package br.com.stockflow.domain.repository;
 import br.com.stockflow.domain.entities.Item;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
-public interface ItemRepository {
+@Repository
+public interface ItemRepository extends JpaRepository<Item, Long> {
 
     boolean existsByCodigoIgnoreCase(String codigo);
 
@@ -15,8 +18,4 @@ public interface ItemRepository {
     Optional<Item> findByIdAndEmpresa_Id(Long id, Long empresaId);
 
     List<Item> findAllByEmpresaIsNull();
-
-    Item save(Item item);
-
-    List<Item> saveAll(List<Item> itens);
 }

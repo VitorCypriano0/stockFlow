@@ -54,4 +54,18 @@ public class Movimentacao {
 
     @Column(nullable = false)
     private boolean ativa = true;
+
+    public void aplicarNoEstoque() {
+        switch (tipo) {
+            case ENTRADA -> item.darEntrada(quantidade);
+            case SAIDA -> item.darSaida(quantidade);
+        }
+    }
+
+    public void estornarDoEstoque() {
+        switch (tipo) {
+            case ENTRADA -> item.darSaida(quantidade);
+            case SAIDA -> item.darEntrada(quantidade);
+        }
+    }
 }

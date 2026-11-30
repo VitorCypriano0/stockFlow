@@ -1,12 +1,8 @@
 package br.com.stockflow.application.services;
 
-import br.com.stockflow.application.dto.FornecedorRequest;
-import br.com.stockflow.application.dto.FornecedorResponse;
-import br.com.stockflow.application.exceptions.ConflitoException;
-import br.com.stockflow.application.exceptions.RecursoNaoEncontradoException;
-import br.com.stockflow.application.exceptions.RegraNegocioException;
-import br.com.stockflow.application.ports.UsuarioLogadoPort;
-import br.com.stockflow.application.usecases.FornecedorUseCase;
+import br.com.stockflow.application.DTOs.FornecedorRequest;
+import br.com.stockflow.application.DTOs.FornecedorResponse;
+import br.com.stockflow.domain.interfaces.UsuarioLogadoPort;
 import br.com.stockflow.domain.entities.Empresa;
 import br.com.stockflow.domain.entities.Fornecedor;
 import br.com.stockflow.domain.repository.EmpresaRepository;
@@ -14,9 +10,11 @@ import br.com.stockflow.domain.repository.FornecedorRepository;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
-public class FornecedorService implements FornecedorUseCase {
+public class FornecedorService {
 
     private final FornecedorRepository repository;
     private final EmpresaRepository empresaRepository;
@@ -32,28 +30,25 @@ public class FornecedorService implements FornecedorUseCase {
         this.usuarioLogado = usuarioLogado;
     }
 
-    @Override
     @Transactional(readOnly = true)
     public List<FornecedorResponse> listar() {
-        return repository.findAllByEmpresaId(usuarioLogado.obter().empresaId()).stream()
+        return repository.findAllByEmpresa_IdOrderByNomeAsc(usuarioLogado.obter().empresaId()).stream()
                 .map(this::paraResposta)
                 .toList();
     }
 
-    @Override
     @Transactional(readOnly = true)
     public FornecedorResponse buscar(Long id) {
         return paraResposta(daEmpresaAtual(id));
     }
 
-    @Override
     @Transactional
     public FornecedorResponse criar(FornecedorRequest requisicao) {
         Long empresaId = usuarioLogado.obter().empresaId();
         Empresa empresa = empresaRepository.findById(empresaId)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Empresa não encontrada."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empresa não encontrada."));
         String cnpj = cnpjNormalizado(requisicao.cnpj());
-        garantirCnpjLivre(cnpj, empresaId, null);
+        garantirCnpjLivre(cnpj, null);
 
         Fornecedor fornecedor = new Fornecedor();
         fornecedor.setEmpresa(empresa);
@@ -61,17 +56,15 @@ public class FornecedorService implements FornecedorUseCase {
         return paraResposta(repository.save(fornecedor));
     }
 
-    @Override
     @Transactional
     public FornecedorResponse atualizar(Long id, FornecedorRequest requisicao) {
         Fornecedor fornecedor = daEmpresaAtual(id);
         String cnpj = cnpjNormalizado(requisicao.cnpj());
-        garantirCnpjLivre(cnpj, fornecedor.getEmpresa().getId(), id);
+        garantirCnpjLivre(cnpj, id);
         preencher(fornecedor, requisicao, cnpj);
         return paraResposta(repository.save(fornecedor));
     }
 
-    @Override
     @Transactional
     public void desativar(Long id) {
         Fornecedor fornecedor = daEmpresaAtual(id);
@@ -80,13 +73,19 @@ public class FornecedorService implements FornecedorUseCase {
     }
 
     private Fornecedor daEmpresaAtual(Long id) {
-        return repository.findByIdAndEmpresaId(id, usuarioLogado.obter().empresaId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Fornecedor não encontrado."));
+        return repository.findByIdAndEmpresa_Id(id, usuarioLogado.obter().empresaId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Fornecedor não encontrado."));
     }
 
-    private void garantirCnpjLivre(String cnpj, Long empresaId, Long idAtual) {
-        if (cnpj != null && repository.existsCnpjNaEmpresa(cnpj, empresaId, idAtual)) {
-            throw new ConflitoException("Esta empresa já tem um fornecedor com este CNPJ.");
+    private void garantirCnpjLivre(String cnpj, Long idAtual) {
+        if (cnpj == null) {
+            return;
+        }
+        boolean cnpjEmUso = idAtual == null
+                ? repository.existsByCnpjIgnoreCase(cnpj)
+                : repository.existsByCnpjIgnoreCaseAndIdNot(cnpj, idAtual);
+        if (cnpjEmUso) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta empresa já tem um fornecedor com este CNPJ.");
         }
     }
 
@@ -96,7 +95,7 @@ public class FornecedorService implements FornecedorUseCase {
             return null;
         }
         if (digitos.length() != 14) {
-            throw new RegraNegocioException("O CNPJ deve ter 14 dígitos.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O CNPJ deve ter 14 dígitos.");
         }
         return digitos;
     }

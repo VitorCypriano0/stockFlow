@@ -1,8 +1,7 @@
 package br.com.stockflow.application.services;
 
-import br.com.stockflow.application.dto.EmpresaAdministradorRequest;
-import br.com.stockflow.application.dto.EmpresaAdministradorResponse;
-import br.com.stockflow.application.exceptions.ConflitoException;
+import br.com.stockflow.application.DTOs.EmpresaAdministradorRequest;
+import br.com.stockflow.application.DTOs.EmpresaAdministradorResponse;
 import br.com.stockflow.domain.entities.Almoxarife;
 import br.com.stockflow.domain.entities.Empresa;
 import br.com.stockflow.domain.entities.Perfil;
@@ -11,6 +10,8 @@ import br.com.stockflow.domain.repository.EmpresaRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Abre uma nova empresa (tenant) junto com o seu primeiro ADMIN.
@@ -40,10 +41,10 @@ public class CadastroEmpresaService {
         Normalizador.exigirSenhaForte(dados.senha());
 
         if (almoxarifeRepository.existsByEmailIgnoreCase(email)) {
-            throw new ConflitoException("Já existe uma conta com este e-mail.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe uma conta com este e-mail.");
         }
-        if (almoxarifeRepository.existsByCpf(cpf)) {
-            throw new ConflitoException("Já existe uma conta com este CPF.");
+        if (almoxarifeRepository.existsByCpfIgnoreCase(cpf)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe uma conta com este CPF.");
         }
 
         Empresa empresa = empresaRepository.save(new Empresa(Normalizador.textoObrigatorio(dados.empresaNome())));

@@ -1,8 +1,6 @@
 package br.com.stockflow.application.services;
 
-import br.com.stockflow.application.dto.AlmoxarifeAutenticado;
-import br.com.stockflow.application.dto.LoginRequest;
-import br.com.stockflow.application.exceptions.CredenciaisInvalidasException;
+import br.com.stockflow.application.DTOs.AlmoxarifeAutenticado;
 import br.com.stockflow.domain.entities.Almoxarife;
 import br.com.stockflow.domain.entities.Token;
 import br.com.stockflow.domain.repository.AlmoxarifeRepository;
@@ -20,6 +18,8 @@ import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class TokenService {
@@ -55,10 +55,10 @@ public class TokenService {
     }
 
     @Transactional
-    public String gerarToken(LoginRequest requisicao) {
-        String email = requisicao.email().trim().toLowerCase(Locale.ROOT);
+    public String gerarToken(String emailInformado) {
+        String email = emailInformado.trim().toLowerCase(Locale.ROOT);
         Almoxarife almoxarife = almoxarifeRepository.findByEmailIgnoreCase(email)
-                .orElseThrow(CredenciaisInvalidasException::new);
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciais inválidas."));
         Instant emitidoEm = Instant.now();
         Instant expiraEm = emitidoEm.plus(validadeEmMinutos, ChronoUnit.MINUTES);
 
@@ -89,7 +89,7 @@ public class TokenService {
             throw tokenInvalido();
         }
 
-        return new AlmoxarifeAutenticado(almoxarife, tokenSalvo.getId());
+        return AlmoxarifeAutenticado.de(almoxarife, tokenSalvo.getId());
     }
 
     @Transactional
@@ -97,6 +97,10 @@ public class TokenService {
         if (tokenId != null) {
             tokenRepository.deleteById(tokenId);
         }
+    }
+
+    public long validadeEmMinutos() {
+        return validadeEmMinutos;
     }
 
     private static JWTVerificationException tokenInvalido() {

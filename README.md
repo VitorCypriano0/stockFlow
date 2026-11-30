@@ -4,7 +4,7 @@ Sistema acadêmico para controle de almoxarifado. A aplicação mantém almoxari
 
 ## Organização
 
-O backend usa Spring Boot com a separação controller, service, repository, entity e DTO. Os serviços dependem das interfaces de repositório do domínio; adaptadores JPA na infraestrutura implementam essas portas. O frontend usa Next.js, TypeScript, Tailwind CSS e Axios. As páginas de listagem consultam a API e mostram dados reais nestas rotas:
+O backend Spring Boot segue as camadas `application` (DTOs e serviços), `domain` (entidades, interfaces, repositórios e value objects), `infra` (configuração, DTOs externos e integrações) e `presentation` (controllers). Os repositórios do domínio estendem `JpaRepository`. O cliente JavaFX fica em `back`; o frontend usa Next.js, TypeScript, Tailwind CSS e Axios, com componentes, Redux, serviços e tipos organizados em `front/app`. As páginas de listagem consultam a API e mostram dados reais nestas rotas:
 
 - `/almoxarifes`: responsáveis pelas movimentações.
 - `/fornecedores`: empresas fornecedoras.
@@ -20,7 +20,7 @@ A chave de assinatura JWT fica na propriedade `spring.secretkey` do mesmo arquiv
 
 ## Login e autenticação
 
-Abra `/cadastro` no frontend para criar uma empresa e sua primeira conta administradora. Um registro antigo ainda sem senha pode definir uma pela primeira vez informando o mesmo e-mail e CPF. Depois, acesse `/login`.
+Abra `/login` e use a opção **Criar conta** para registrar uma empresa e sua primeira conta administradora. Um registro antigo ainda sem senha pode definir uma pela primeira vez informando o mesmo e-mail e CPF.
 
 - `POST /api/auth/registrar`: cria uma empresa com sua primeira conta administradora ou ativa um registro antigo sem senha.
 - `POST /api/auth/login`: valida e-mail e senha e devolve um token JWT do tipo Bearer.
@@ -33,7 +33,7 @@ No frontend, o token e os dados do usuário ficam na store Redux em memória; at
 
 ### Configuração inicial pela aplicação JavaFX
 
-Com a API em execução, preencha `app.bootstrap.key` em `src/main/resources/application.properties` com pelo menos 32 caracteres e reinicie o backend. Na pasta `desktop`, rode `mvn javafx:run` e informe a mesma chave e os dados da empresa e do administrador. Depois da criação, apague o valor da propriedade e reinicie a API. Veja [desktop/README.md](desktop/README.md) para detalhes.
+Com a API em execução, preencha `app.bootstrap.key` em `src/main/resources/application.properties` com pelo menos 32 caracteres e reinicie o backend. Na pasta `back`, rode `mvn javafx:run` e informe a mesma chave e os dados da empresa e do administrador. Depois da criação, apague o valor da propriedade e reinicie a API. Veja [back/README.md](back/README.md) para detalhes.
 
 ## Documentação da API
 

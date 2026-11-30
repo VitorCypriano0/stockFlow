@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useAppSelector } from "@/app/redux/hooks";
+import { useAppSelector } from "@/app/redux/StoreProvider";
 
 const links: { href: string; texto: string; admin?: boolean }[] = [
   { href: "/home", texto: "Visão geral" },

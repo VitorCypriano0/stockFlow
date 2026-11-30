@@ -42,6 +42,12 @@ public class Item {
     @Column(nullable = false)
     private int estoqueMinimo;
 
+    @Column(length = 8)
+    private String ncmCodigo;
+
+    @Column(length = 1000)
+    private String ncmDescricao;
+
     @jakarta.persistence.Version
     private Long versao;
 
@@ -55,4 +61,27 @@ public class Item {
 
     @Column(nullable = false)
     private boolean ativo = true;
+
+    public void darEntrada(int quantidade) {
+        exigirQuantidadePositiva(quantidade);
+        quantidadeEstoque += quantidade;
+    }
+
+    public void darSaida(int quantidade) {
+        exigirQuantidadePositiva(quantidade);
+        if (quantidade > quantidadeEstoque) {
+            throw new IllegalArgumentException("Estoque insuficiente para registrar esta saída.");
+        }
+        quantidadeEstoque -= quantidade;
+    }
+
+    public boolean abaixoDoMinimo() {
+        return quantidadeEstoque < estoqueMinimo;
+    }
+
+    private void exigirQuantidadePositiva(int quantidade) {
+        if (quantidade <= 0) {
+            throw new IllegalArgumentException("A quantidade deve ser maior que zero.");
+        }
+    }
 }

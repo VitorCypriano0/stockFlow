@@ -2,12 +2,11 @@ package br.com.stockflow.domain.repository;
 
 import br.com.stockflow.domain.entities.Token;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
-public interface TokenRepository {
+@Repository
+public interface TokenRepository extends JpaRepository<Token, Long> {
 
     Optional<Token> findTokenByToken(String token);
-
-    Token save(Token token);
-
-    void deleteById(Long id);
 }

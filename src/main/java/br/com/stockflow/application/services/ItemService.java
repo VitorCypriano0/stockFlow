@@ -1,14 +1,9 @@
 package br.com.stockflow.application.services;
 
-import br.com.stockflow.application.dto.ItemRequest;
-import br.com.stockflow.application.dto.ItemResponse;
-import br.com.stockflow.application.dto.NcmResponse;
-import br.com.stockflow.application.exceptions.ConflitoException;
-import br.com.stockflow.application.exceptions.RecursoNaoEncontradoException;
-import br.com.stockflow.application.exceptions.RegraNegocioException;
-import br.com.stockflow.application.ports.UsuarioLogadoPort;
-import br.com.stockflow.application.usecases.ItemUseCase;
-import br.com.stockflow.application.usecases.NcmUseCase;
+import br.com.stockflow.application.DTOs.ItemRequest;
+import br.com.stockflow.application.DTOs.ItemResponse;
+import br.com.stockflow.application.DTOs.NcmResponse;
+import br.com.stockflow.domain.interfaces.UsuarioLogadoPort;
 import br.com.stockflow.domain.entities.Empresa;
 import br.com.stockflow.domain.entities.Fornecedor;
 import br.com.stockflow.domain.entities.Item;
@@ -19,22 +14,24 @@ import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
-public class ItemService implements ItemUseCase {
+public class ItemService {
 
     private final ItemRepository itemRepository;
     private final FornecedorRepository fornecedorRepository;
     private final EmpresaRepository empresaRepository;
     private final UsuarioLogadoPort usuarioLogado;
-    private final NcmUseCase ncm;
+    private final NcmService ncm;
 
     public ItemService(
             ItemRepository itemRepository,
             FornecedorRepository fornecedorRepository,
             EmpresaRepository empresaRepository,
             UsuarioLogadoPort usuarioLogado,
-            NcmUseCase ncm
+            NcmService ncm
     ) {
         this.itemRepository = itemRepository;
         this.fornecedorRepository = fornecedorRepository;
@@ -43,29 +40,26 @@ public class ItemService implements ItemUseCase {
         this.ncm = ncm;
     }
 
-    @Override
     @Transactional(readOnly = true)
     public List<ItemResponse> listar() {
-        return itemRepository.findAllByEmpresaId(usuarioLogado.obter().empresaId()).stream()
+        return itemRepository.findAllByEmpresa_IdOrderByNomeAsc(usuarioLogado.obter().empresaId()).stream()
                 .map(this::paraResposta)
                 .toList();
     }
 
-    @Override
     @Transactional(readOnly = true)
     public ItemResponse buscar(Long id) {
         return paraResposta(daEmpresaAtual(id));
     }
 
-    @Override
     @Transactional
     public ItemResponse criar(ItemRequest requisicao) {
         Long empresaId = usuarioLogado.obter().empresaId();
         Empresa empresa = empresaRepository.findById(empresaId)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Empresa não encontrada."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empresa não encontrada."));
         String codigo = codigoNormalizado(requisicao.codigo());
-        if (itemRepository.existsCodigoNaEmpresa(codigo, empresaId, null)) {
-            throw new ConflitoException("Já existe um item com este código.");
+        if (itemRepository.existsByCodigoIgnoreCase(codigo)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe um item com este código.");
         }
 
         Item item = new Item();
@@ -74,20 +68,18 @@ public class ItemService implements ItemUseCase {
         return paraResposta(itemRepository.save(item));
     }
 
-    @Override
     @Transactional
     public ItemResponse atualizar(Long id, ItemRequest requisicao) {
         Item item = daEmpresaAtual(id);
         Long empresaId = item.getEmpresa().getId();
         String codigo = codigoNormalizado(requisicao.codigo());
-        if (itemRepository.existsCodigoNaEmpresa(codigo, empresaId, id)) {
-            throw new ConflitoException("Outro item já usa este código.");
+        if (itemRepository.existsByCodigoIgnoreCaseAndIdNot(codigo, id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Outro item já usa este código.");
         }
         preencher(item, requisicao, codigo, empresaId);
         return paraResposta(itemRepository.save(item));
     }
 
-    @Override
     @Transactional
     public void desativar(Long id) {
         Item item = daEmpresaAtual(id);
@@ -96,10 +88,10 @@ public class ItemService implements ItemUseCase {
     }
 
     private void preencher(Item destino, ItemRequest origem, String codigo, Long empresaId) {
-        Fornecedor fornecedor = fornecedorRepository.findByIdAndEmpresaId(origem.fornecedorId(), empresaId)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Fornecedor não encontrado."));
+        Fornecedor fornecedor = fornecedorRepository.findByIdAndEmpresa_Id(origem.fornecedorId(), empresaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Fornecedor não encontrado."));
         if (!fornecedor.isAtivo()) {
-            throw new RegraNegocioException("Selecione um fornecedor ativo.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecione um fornecedor ativo.");
         }
 
         destino.setCodigo(codigo);
@@ -133,8 +125,8 @@ public class ItemService implements ItemUseCase {
     }
 
     private Item daEmpresaAtual(Long id) {
-        return itemRepository.findByIdAndEmpresaId(id, usuarioLogado.obter().empresaId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Item não encontrado."));
+        return itemRepository.findByIdAndEmpresa_Id(id, usuarioLogado.obter().empresaId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item não encontrado."));
     }
 
     private String codigoNormalizado(String codigo) {

@@ -1,8 +1,9 @@
-package package br.com.stockflow.application.services;
+package br.com.stockflow.application.services;
 
-import br.com.stockflow.application.exceptions.RegraNegocioException;
-import br.com.stockflow.domain.validation.CpfValidador;
+import br.com.stockflow.domain.valueobject.CPF;
 import java.util.Locale;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 /** Pequenas rotinas de limpeza de texto usadas pelos casos de uso. */
 final class Normalizador {
@@ -29,15 +30,16 @@ final class Normalizador {
 
     /** Valida o CPF e devolve apenas os 11 dígitos. */
     static String cpfValido(String cpf) {
-        if (!CpfValidador.ehValido(textoObrigatorio(cpf))) {
-            throw new RegraNegocioException("Informe um CPF válido.");
+        String valor = textoObrigatorio(cpf);
+        if (!CPF.ehValido(valor)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um CPF válido.");
         }
-        return somenteDigitos(cpf);
+        return new CPF(valor).valor();
     }
 
     static void exigirSenhaForte(String senha) {
         if (senha == null || senha.length() < 8) {
-            throw new RegraNegocioException("A senha deve ter pelo menos 8 caracteres.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A senha deve ter pelo menos 8 caracteres.");
         }
     }
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { useAppSelector } from "@/app/redux/hooks";
+import { useAppSelector } from "@/app/redux/StoreProvider";
 
 export default function AuthGuard({ children }: Readonly<{ children: ReactNode }>) {
   const router = useRouter();

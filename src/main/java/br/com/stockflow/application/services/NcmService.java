@@ -1,16 +1,15 @@
 package br.com.stockflow.application.services;
 
-import br.com.stockflow.application.dto.NcmResponse;
-import br.com.stockflow.application.exceptions.NcmNaoEncontradoException;
-import br.com.stockflow.application.exceptions.RegraNegocioException;
-import br.com.stockflow.application.ports.ConsultaNcmPort;
-import br.com.stockflow.application.usecases.NcmUseCase;
+import br.com.stockflow.application.DTOs.NcmResponse;
+import br.com.stockflow.domain.interfaces.ConsultaNcmPort;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 /** Caso de uso da classificação fiscal: valida a entrada e delega à porta externa. */
 @Service
-public class NcmService implements NcmUseCase {
+public class NcmService {
 
     private static final int LIMITE_RESULTADOS = 15;
 
@@ -20,18 +19,16 @@ public class NcmService implements NcmUseCase {
         this.consultaNcm = consultaNcm;
     }
 
-    @Override
     public NcmResponse consultar(String codigo) {
         String digitos = exigirOitoDigitos(codigo);
         return consultaNcm.buscarPorCodigo(digitos)
-                .orElseThrow(() -> new NcmNaoEncontradoException(formatar(digitos)));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "O NCM " + formatar(digitos) + " não consta na tabela oficial. Confira os 8 dígitos ou pesquise pela descrição."));
     }
 
-    @Override
     public List<NcmResponse> pesquisar(String termo) {
         String texto = Normalizador.textoObrigatorio(termo);
         if (texto.length() < 3) {
-            throw new RegraNegocioException("Digite pelo menos 3 letras para pesquisar o NCM.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Digite pelo menos 3 letras para pesquisar o NCM.");
         }
         return consultaNcm.pesquisarPorTermo(texto).stream()
                 // A tabela traz capítulos e posições; só os códigos completos servem para o item.
@@ -43,7 +40,7 @@ public class NcmService implements NcmUseCase {
     static String exigirOitoDigitos(String codigo) {
         String digitos = Normalizador.somenteDigitos(codigo);
         if (digitos.length() != 8) {
-            throw new RegraNegocioException("O NCM deve ter 8 dígitos (ex.: 8471.30.12).");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O NCM deve ter 8 dígitos (ex.: 8471.30.12).");
         }
         return digitos;
     }

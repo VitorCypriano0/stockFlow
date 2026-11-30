@@ -1,7 +1,7 @@
 package br.com.stockflow.presentation;
 
-import br.com.stockflow.application.dto.ItemRequest;
-import br.com.stockflow.application.dto.ItemResponse;
+import br.com.stockflow.application.DTOs.ItemRequest;
+import br.com.stockflow.application.DTOs.ItemResponse;
 import br.com.stockflow.application.services.ItemService;
 import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -50,7 +50,7 @@ public class ItemController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> excluir(@PathVariable Long id) {
-        service.excluir(id);
+        service.desativar(id);
         return ResponseEntity.noContent().build();
     }
 }

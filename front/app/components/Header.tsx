@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import api from "@/app/services/api";
-import { useAppDispatch } from "@/app/redux/hooks";
+import { useAppDispatch } from "@/app/redux/StoreProvider";
 import { logout } from "@/app/redux/slices/authSlice";
 
 export default function Header() {

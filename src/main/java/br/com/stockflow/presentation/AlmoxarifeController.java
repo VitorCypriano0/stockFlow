@@ -1,8 +1,8 @@
 package br.com.stockflow.presentation;
 
-import br.com.stockflow.application.dto.AlmoxarifeBloqueioRequest;
-import br.com.stockflow.application.dto.AlmoxarifeRequest;
-import br.com.stockflow.application.dto.AlmoxarifeResponse;
+import br.com.stockflow.application.DTOs.AlmoxarifeBloqueioRequest;
+import br.com.stockflow.application.DTOs.AlmoxarifeRequest;
+import br.com.stockflow.application.DTOs.AlmoxarifeResponse;
 import br.com.stockflow.application.services.AlmoxarifeService;
 import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -55,7 +55,7 @@ public class AlmoxarifeController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> excluir(@PathVariable Long id) {
-        service.excluir(id);
+        service.desativar(id);
         return ResponseEntity.noContent().build();
     }
 
@@ -64,6 +64,6 @@ public class AlmoxarifeController {
             @PathVariable Long id,
             @Valid @RequestBody AlmoxarifeBloqueioRequest requisicao
     ) {
-        return service.atualizarBloqueio(id, requisicao.bloqueado());
+        return service.alterarBloqueio(id, requisicao.bloqueado());
     }
 }

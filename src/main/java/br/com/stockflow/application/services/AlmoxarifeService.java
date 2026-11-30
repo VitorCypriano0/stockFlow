@@ -1,13 +1,9 @@
 package br.com.stockflow.application.services;
 
-import br.com.stockflow.application.dto.AlmoxarifeAutenticado;
-import br.com.stockflow.application.dto.AlmoxarifeRequest;
-import br.com.stockflow.application.dto.AlmoxarifeResponse;
-import br.com.stockflow.application.exceptions.ConflitoException;
-import br.com.stockflow.application.exceptions.RecursoNaoEncontradoException;
-import br.com.stockflow.application.exceptions.RegraNegocioException;
-import br.com.stockflow.application.ports.UsuarioLogadoPort;
-import br.com.stockflow.application.usecases.AlmoxarifeUseCase;
+import br.com.stockflow.application.DTOs.AlmoxarifeAutenticado;
+import br.com.stockflow.application.DTOs.AlmoxarifeRequest;
+import br.com.stockflow.application.DTOs.AlmoxarifeResponse;
+import br.com.stockflow.domain.interfaces.UsuarioLogadoPort;
 import br.com.stockflow.domain.entities.Almoxarife;
 import br.com.stockflow.domain.entities.Empresa;
 import br.com.stockflow.domain.entities.Perfil;
@@ -18,10 +14,12 @@ import java.util.Objects;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 /** Gestão da equipe de almoxarifes da empresa (rotas restritas ao perfil ADMIN). */
 @Service
-public class AlmoxarifeService implements AlmoxarifeUseCase {
+public class AlmoxarifeService {
 
     private final AlmoxarifeRepository repository;
     private final EmpresaRepository empresaRepository;
@@ -40,26 +38,23 @@ public class AlmoxarifeService implements AlmoxarifeUseCase {
         this.passwordEncoder = passwordEncoder;
     }
 
-    @Override
     @Transactional(readOnly = true)
     public List<AlmoxarifeResponse> listar() {
-        return repository.findAllByEmpresaId(usuarioLogado.obter().empresaId()).stream()
+        return repository.findAllByEmpresa_IdOrderByNomeAsc(usuarioLogado.obter().empresaId()).stream()
                 .map(AlmoxarifeService::paraResposta)
                 .toList();
     }
 
-    @Override
     @Transactional(readOnly = true)
     public AlmoxarifeResponse buscar(Long id) {
         return paraResposta(daEmpresaAtual(id));
     }
 
-    @Override
     @Transactional
     public AlmoxarifeResponse criar(AlmoxarifeRequest requisicao) {
         AlmoxarifeAutenticado atual = usuarioLogado.obter();
         Empresa empresa = empresaRepository.findById(atual.empresaId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Empresa não encontrada."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empresa não encontrada."));
         String cpf = Normalizador.cpfValido(requisicao.cpf());
         String email = Normalizador.email(requisicao.email());
         Normalizador.exigirSenhaForte(requisicao.senha());
@@ -73,7 +68,6 @@ public class AlmoxarifeService implements AlmoxarifeUseCase {
         return paraResposta(repository.save(novo));
     }
 
-    @Override
     @Transactional
     public AlmoxarifeResponse atualizar(Long id, AlmoxarifeRequest requisicao) {
         Almoxarife almoxarife = daEmpresaAtual(id);
@@ -93,7 +87,6 @@ public class AlmoxarifeService implements AlmoxarifeUseCase {
         return paraResposta(repository.save(almoxarife));
     }
 
-    @Override
     @Transactional
     public void desativar(Long id) {
         Almoxarife almoxarife = daEmpresaAtual(id);
@@ -102,13 +95,12 @@ public class AlmoxarifeService implements AlmoxarifeUseCase {
         repository.save(almoxarife);
     }
 
-    @Override
     @Transactional
     public AlmoxarifeResponse alterarBloqueio(Long id, boolean bloqueado) {
         Almoxarife almoxarife = daEmpresaAtual(id);
         proibirAlteracaoDaPropriaConta(id, "Você não pode bloquear a sua própria conta.");
         if (!almoxarife.isAtivo()) {
-            throw new RegraNegocioException("Não é possível alterar o acesso de um almoxarife inativo.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não é possível alterar o acesso de um almoxarife inativo.");
         }
         almoxarife.setBloqueado(bloqueado);
         return paraResposta(repository.save(almoxarife));
@@ -123,7 +115,7 @@ public class AlmoxarifeService implements AlmoxarifeUseCase {
                 almoxarife.getTelefone(),
                 almoxarife.isAtivo(),
                 almoxarife.isBloqueado(),
-                almoxarife.getPerfil(),
+                almoxarife.getRole(),
                 almoxarife.getEmpresa().getId(),
                 almoxarife.getEmpresa().getNome()
         );
@@ -131,26 +123,28 @@ public class AlmoxarifeService implements AlmoxarifeUseCase {
 
     /** Busca sempre limitada à empresa do usuário logado: registro de outra empresa = 404. */
     private Almoxarife daEmpresaAtual(Long id) {
-        return repository.findByIdAndEmpresaId(id, usuarioLogado.obter().empresaId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Almoxarife não encontrado."));
+        return repository.findByIdAndEmpresa_Id(id, usuarioLogado.obter().empresaId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Almoxarife não encontrado."));
     }
 
     private void garantirDadosUnicos(String cpf, String email, Long idAtual) {
-        boolean cpfEmUso = idAtual == null ? repository.existsByCpf(cpf) : repository.existsByCpfAndIdNot(cpf, idAtual);
+        boolean cpfEmUso = idAtual == null
+                ? repository.existsByCpfIgnoreCase(cpf)
+                : repository.existsByCpfIgnoreCaseAndIdNot(cpf, idAtual);
         if (cpfEmUso) {
-            throw new ConflitoException("Já existe um almoxarife com este CPF.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe um almoxarife com este CPF.");
         }
         boolean emailEmUso = idAtual == null
                 ? repository.existsByEmailIgnoreCase(email)
                 : repository.existsByEmailIgnoreCaseAndIdNot(email, idAtual);
         if (emailEmUso) {
-            throw new ConflitoException("Já existe um almoxarife com este e-mail.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe um almoxarife com este e-mail.");
         }
     }
 
     private void proibirAlteracaoDaPropriaConta(Long idAlvo, String mensagem) {
         if (Objects.equals(usuarioLogado.obter().id(), idAlvo)) {
-            throw new RegraNegocioException(mensagem);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, mensagem);
         }
     }
 

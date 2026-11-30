@@ -1,6 +1,6 @@
 package br.com.stockflow.presentation;
 
-import br.com.stockflow.application.dto.HistoricoResponse;
+import br.com.stockflow.application.DTOs.HistoricoResponse;
 import br.com.stockflow.application.services.MovimentacaoService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import java.util.List;
@@ -21,6 +21,6 @@ public class HistoricoController {
 
     @GetMapping
     public List<HistoricoResponse> listar() {
-        return service.listarHistorico();
+        return service.listarAuditoria();
     }
 }
