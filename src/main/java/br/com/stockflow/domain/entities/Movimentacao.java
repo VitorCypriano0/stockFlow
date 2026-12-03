@@ -35,8 +35,8 @@ public class Movimentacao {
     @JoinColumn(name = "almoxarife_id", nullable = false)
     private Almoxarife almoxarife;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "empresa_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "empresa_id", nullable = false)
     private Empresa empresa;
 
     @Enumerated(EnumType.STRING)
@@ -67,5 +67,112 @@ public class Movimentacao {
             case ENTRADA -> item.darSaida(quantidade);
             case SAIDA -> item.darEntrada(quantidade);
         }
+    }
+
+    public Movimentacao(
+            Item item,
+            Almoxarife almoxarife,
+            Empresa empresa,
+            TipoMovimentacao tipo,
+            int quantidade,
+            String observacao,
+            LocalDateTime dataHora
+    ) {
+        setEmpresa(empresa);
+        setItem(item);
+        setAlmoxarife(almoxarife);
+        setTipo(tipo);
+        setQuantidade(quantidade);
+        setObservacao(observacao);
+        setDataHora(dataHora);
+    }
+
+    public void setEmpresa(Empresa empresa) {
+        if (empresa == null) {
+            throw new IllegalArgumentException("A movimentação deve estar associada a uma empresa.");
+        }
+        if (item != null && !mesmaEmpresa(empresa, item.getEmpresa())) {
+            throw new IllegalArgumentException("O item deve pertencer à empresa da movimentação.");
+        }
+        if (almoxarife != null && !mesmaEmpresa(empresa, almoxarife.getEmpresa())) {
+            throw new IllegalArgumentException("O almoxarife deve pertencer à empresa da movimentação.");
+        }
+        this.empresa = empresa;
+    }
+
+    public void setItem(Item item) {
+        if (item == null) {
+            throw new IllegalArgumentException("A movimentação deve estar associada a um item.");
+        }
+        item.exigirAtivo();
+        if (empresa != null && !mesmaEmpresa(empresa, item.getEmpresa())) {
+            throw new IllegalArgumentException("O item deve pertencer à empresa da movimentação.");
+        }
+        this.item = item;
+    }
+
+    public void setAlmoxarife(Almoxarife almoxarife) {
+        if (almoxarife == null) {
+            throw new IllegalArgumentException("A movimentação deve ter um almoxarife responsável.");
+        }
+        if (empresa != null && !mesmaEmpresa(empresa, almoxarife.getEmpresa())) {
+            throw new IllegalArgumentException("O almoxarife deve pertencer à empresa da movimentação.");
+        }
+        this.almoxarife = almoxarife;
+    }
+
+    public void setTipo(TipoMovimentacao tipo) {
+        if (tipo == null) {
+            throw new IllegalArgumentException("O tipo da movimentação é obrigatório.");
+        }
+        this.tipo = tipo;
+    }
+
+    public void setQuantidade(int quantidade) {
+        if (quantidade <= 0) {
+            throw new IllegalArgumentException("A quantidade da movimentação deve ser maior que zero.");
+        }
+        this.quantidade = quantidade;
+    }
+
+    public void setDataHora(LocalDateTime dataHora) {
+        if (dataHora == null) {
+            throw new IllegalArgumentException("A data e hora da movimentação são obrigatórias.");
+        }
+        this.dataHora = dataHora;
+    }
+
+    public Item corrigir(Item item, TipoMovimentacao tipo, int quantidade, String observacao) {
+        exigirAtiva();
+        Item itemAnterior = this.item;
+        estornarDoEstoque();
+        setItem(item);
+        setTipo(tipo);
+        setQuantidade(quantidade);
+        setObservacao(observacao);
+        aplicarNoEstoque();
+        return itemAnterior;
+    }
+
+    public void cancelar() {
+        exigirAtiva();
+        estornarDoEstoque();
+        this.ativa = false;
+    }
+
+    private void exigirAtiva() {
+        if (!ativa) {
+            throw new IllegalArgumentException("Uma movimentação cancelada não pode ser alterada.");
+        }
+    }
+
+    private boolean mesmaEmpresa(Empresa primeira, Empresa segunda) {
+        if (primeira == null || segunda == null) {
+            return false;
+        }
+        if (primeira.getId() == null || segunda.getId() == null) {
+            return primeira == segunda;
+        }
+        return primeira.getId().equals(segunda.getId());
     }
 }

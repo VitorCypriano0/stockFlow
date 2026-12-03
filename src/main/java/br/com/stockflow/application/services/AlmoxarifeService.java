@@ -3,44 +3,69 @@ package br.com.stockflow.application.services;
 import br.com.stockflow.application.DTOs.AlmoxarifeAutenticado;
 import br.com.stockflow.application.DTOs.AlmoxarifeRequest;
 import br.com.stockflow.application.DTOs.AlmoxarifeResponse;
-import br.com.stockflow.domain.interfaces.UsuarioLogadoPort;
+import br.com.stockflow.application.DTOs.BootstrapRequest;
+import br.com.stockflow.application.DTOs.BootstrapResponse;
+import br.com.stockflow.application.DTOs.EmpresaAdministradorRequest;
+import br.com.stockflow.application.DTOs.EmpresaAdministradorResponse;
+import br.com.stockflow.domain.domainServices.AlmoxarifeDomainService;
 import br.com.stockflow.domain.entities.Almoxarife;
 import br.com.stockflow.domain.entities.Empresa;
-import br.com.stockflow.domain.entities.Perfil;
 import br.com.stockflow.domain.repository.AlmoxarifeRepository;
 import br.com.stockflow.domain.repository.EmpresaRepository;
+import br.com.stockflow.domain.valueobject.CPF;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Gestão da equipe de almoxarifes da empresa (rotas restritas ao perfil ADMIN). */
+/** Gestão de usuários e acesso ao usuário autenticado. */
 @Service
 public class AlmoxarifeService {
 
-    private final AlmoxarifeRepository repository;
-    private final EmpresaRepository empresaRepository;
-    private final UsuarioLogadoPort usuarioLogado;
-    private final PasswordEncoder passwordEncoder;
+    private static final int TAMANHO_MINIMO_CHAVE_BOOTSTRAP = 32;
 
-    public AlmoxarifeService(
-            AlmoxarifeRepository repository,
-            EmpresaRepository empresaRepository,
-            UsuarioLogadoPort usuarioLogado,
-            PasswordEncoder passwordEncoder
-    ) {
-        this.repository = repository;
-        this.empresaRepository = empresaRepository;
-        this.usuarioLogado = usuarioLogado;
-        this.passwordEncoder = passwordEncoder;
+    @Autowired
+    private AlmoxarifeRepository repository;
+
+    @Autowired
+    private EmpresaRepository empresaRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private AlmoxarifeDomainService almoxarifeDomainService;
+
+    @Autowired
+    private CadastroEmpresaService cadastroEmpresaService;
+
+    @Value("${APP_BOOTSTRAP_KEY:${app.bootstrap.key:}}")
+    private String chaveBootstrap;
+
+    public AlmoxarifeAutenticado getAlmoxarifeLogado() {
+        return (AlmoxarifeAutenticado) SecurityContextHolder.getContext()
+                .getAuthentication()
+                .getPrincipal();
+    }
+
+    @Transactional(readOnly = true)
+    public Empresa getEmpresaUsuarioLogado() {
+        Long empresaId = getAlmoxarifeLogado().empresaId();
+        return empresaId == null ? null : empresaRepository.getReferenceById(empresaId);
     }
 
     @Transactional(readOnly = true)
     public List<AlmoxarifeResponse> listar() {
-        return repository.findAllByEmpresa_IdOrderByNomeAsc(usuarioLogado.obter().empresaId()).stream()
+        return repository.findAllByEmpresa_IdOrderByNomeAsc(getAlmoxarifeLogado().empresaId()).stream()
                 .map(AlmoxarifeService::paraResposta)
                 .toList();
     }
@@ -52,34 +77,43 @@ public class AlmoxarifeService {
 
     @Transactional
     public AlmoxarifeResponse criar(AlmoxarifeRequest requisicao) {
-        AlmoxarifeAutenticado atual = usuarioLogado.obter();
+        AlmoxarifeAutenticado atual = getAlmoxarifeLogado();
         Empresa empresa = empresaRepository.findById(atual.empresaId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empresa não encontrada."));
-        String cpf = Normalizador.cpfValido(requisicao.cpf());
+        CPF cpf = Normalizador.cpfValido(requisicao.cpf());
         String email = Normalizador.email(requisicao.email());
         Normalizador.exigirSenhaForte(requisicao.senha());
-        garantirDadosUnicos(cpf, email, null);
+        almoxarifeDomainService.validarUnicidade(null, email, cpf);
 
-        Almoxarife novo = new Almoxarife();
-        preencher(novo, requisicao, cpf, email);
-        novo.setPerfil(requisicao.perfil() == null ? Perfil.ALMOXARIFE : requisicao.perfil());
-        novo.setSenhaHash(passwordEncoder.encode(requisicao.senha()));
-        novo.setEmpresa(empresa);
+        String role = requisicao.role() == null ? "ROLE_USER" : requisicao.role();
+        Almoxarife novo = new Almoxarife(
+                Normalizador.textoObrigatorio(requisicao.nome()),
+                cpf,
+                email,
+                Normalizador.textoOpcional(requisicao.telefone()),
+                passwordEncoder.encode(requisicao.senha()),
+                role,
+                empresa
+        );
         return paraResposta(repository.save(novo));
     }
 
     @Transactional
     public AlmoxarifeResponse atualizar(Long id, AlmoxarifeRequest requisicao) {
         Almoxarife almoxarife = daEmpresaAtual(id);
-        String cpf = Normalizador.cpfValido(requisicao.cpf());
+        CPF cpf = Normalizador.cpfValido(requisicao.cpf());
         String email = Normalizador.email(requisicao.email());
-        garantirDadosUnicos(cpf, email, id);
+        almoxarifeDomainService.validarUnicidade(id, email, cpf);
 
-        if (requisicao.perfil() != null && requisicao.perfil() != almoxarife.getPerfil()) {
-            proibirAlteracaoDaPropriaConta(id, "Você não pode alterar o seu próprio perfil.");
-            almoxarife.setPerfil(requisicao.perfil());
+        if (requisicao.role() != null) {
+            almoxarife.alterarRole(requisicao.role(), Objects.equals(getAlmoxarifeLogado().id(), id));
         }
-        preencher(almoxarife, requisicao, cpf, email);
+        almoxarife.atualizarCadastro(
+                Normalizador.textoObrigatorio(requisicao.nome()),
+                cpf,
+                email,
+                Normalizador.textoOpcional(requisicao.telefone())
+        );
         if (requisicao.senha() != null && !requisicao.senha().isBlank()) {
             Normalizador.exigirSenhaForte(requisicao.senha());
             almoxarife.setSenhaHash(passwordEncoder.encode(requisicao.senha()));
@@ -90,27 +124,49 @@ public class AlmoxarifeService {
     @Transactional
     public void desativar(Long id) {
         Almoxarife almoxarife = daEmpresaAtual(id);
-        proibirAlteracaoDaPropriaConta(id, "Você não pode desativar a sua própria conta.");
-        almoxarife.setAtivo(false);
+        almoxarife.desativar(Objects.equals(getAlmoxarifeLogado().id(), id));
         repository.save(almoxarife);
     }
 
     @Transactional
     public AlmoxarifeResponse alterarBloqueio(Long id, boolean bloqueado) {
         Almoxarife almoxarife = daEmpresaAtual(id);
-        proibirAlteracaoDaPropriaConta(id, "Você não pode bloquear a sua própria conta.");
-        if (!almoxarife.isAtivo()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não é possível alterar o acesso de um almoxarife inativo.");
-        }
-        almoxarife.setBloqueado(bloqueado);
+        almoxarife.alterarBloqueio(bloqueado, Objects.equals(getAlmoxarifeLogado().id(), id));
         return paraResposta(repository.save(almoxarife));
+    }
+
+    @Transactional
+    public synchronized BootstrapResponse criarPrimeiroAdministradorDesktop(
+            String chaveRecebida,
+            BootstrapRequest requisicao
+    ) {
+        validarChaveBootstrap(chaveRecebida);
+        almoxarifeDomainService.validarPrimeiroAdministrador();
+
+        EmpresaAdministradorResponse criado = cadastroEmpresaService.abrirEmpresa(
+                new EmpresaAdministradorRequest(
+                        requisicao.empresaNome(),
+                        requisicao.nome(),
+                        requisicao.cpf(),
+                        requisicao.email(),
+                        requisicao.telefone(),
+                        requisicao.senha()
+                )
+        );
+        return new BootstrapResponse(
+                criado.empresaId(),
+                criado.empresaNome(),
+                criado.administradorId(),
+                criado.administradorNome(),
+                criado.administradorEmail()
+        );
     }
 
     static AlmoxarifeResponse paraResposta(Almoxarife almoxarife) {
         return new AlmoxarifeResponse(
                 almoxarife.getId(),
                 almoxarife.getNome(),
-                almoxarife.getCpf(),
+                almoxarife.getCpf().valor(),
                 almoxarife.getEmail(),
                 almoxarife.getTelefone(),
                 almoxarife.isAtivo(),
@@ -121,38 +177,23 @@ public class AlmoxarifeService {
         );
     }
 
-    /** Busca sempre limitada à empresa do usuário logado: registro de outra empresa = 404. */
     private Almoxarife daEmpresaAtual(Long id) {
-        return repository.findByIdAndEmpresa_Id(id, usuarioLogado.obter().empresaId())
+        Long empresaId = getAlmoxarifeLogado().empresaId();
+        return repository.findByIdAndEmpresa_Id(id, empresaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Almoxarife não encontrado."));
     }
 
-    private void garantirDadosUnicos(String cpf, String email, Long idAtual) {
-        boolean cpfEmUso = idAtual == null
-                ? repository.existsByCpfIgnoreCase(cpf)
-                : repository.existsByCpfIgnoreCaseAndIdNot(cpf, idAtual);
-        if (cpfEmUso) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe um almoxarife com este CPF.");
+    private void validarChaveBootstrap(String chaveRecebida) {
+        if (chaveBootstrap == null || chaveBootstrap.length() < TAMANHO_MINIMO_CHAVE_BOOTSTRAP) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "O cadastro inicial está desabilitado. Configure a chave de instalação."
+            );
         }
-        boolean emailEmUso = idAtual == null
-                ? repository.existsByEmailIgnoreCase(email)
-                : repository.existsByEmailIgnoreCaseAndIdNot(email, idAtual);
-        if (emailEmUso) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe um almoxarife com este e-mail.");
+        byte[] esperada = chaveBootstrap.getBytes(StandardCharsets.UTF_8);
+        byte[] recebida = chaveRecebida == null ? new byte[0] : chaveRecebida.getBytes(StandardCharsets.UTF_8);
+        if (!MessageDigest.isEqual(esperada, recebida)) {
+            throw new AccessDeniedException("Chave de instalação inválida.");
         }
-    }
-
-    private void proibirAlteracaoDaPropriaConta(Long idAlvo, String mensagem) {
-        if (Objects.equals(usuarioLogado.obter().id(), idAlvo)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, mensagem);
-        }
-    }
-
-    private void preencher(Almoxarife destino, AlmoxarifeRequest origem, String cpf, String email) {
-        destino.setNome(Normalizador.textoObrigatorio(origem.nome()));
-        destino.setCpf(cpf);
-        destino.setEmail(email);
-        destino.setTelefone(Normalizador.textoOpcional(origem.telefone()));
     }
 }
-

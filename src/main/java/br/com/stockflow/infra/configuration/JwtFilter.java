@@ -1,24 +1,23 @@
 package br.com.stockflow.infra.configuration;
 
 import br.com.stockflow.application.services.TokenService;
-import com.auth0.jwt.exceptions.JWTVerificationException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+@Component
 public class JwtFilter extends OncePerRequestFilter {
 
-    private final TokenService tokenService;
-
-    public JwtFilter(TokenService tokenService) {
-        this.tokenService = tokenService;
-    }
+    @Autowired
+    private TokenService tokenService;
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -62,7 +61,7 @@ public class JwtFilter extends OncePerRequestFilter {
                     almoxarife.authorities()
             );
             SecurityContextHolder.getContext().setAuthentication(autenticacao);
-        } catch (JWTVerificationException erro) {
+        } catch (Exception erro) {
             SecurityContextHolder.clearContext();
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token de autenticação inválido.");
             return;

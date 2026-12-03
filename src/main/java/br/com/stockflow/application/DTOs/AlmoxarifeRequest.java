@@ -1,9 +1,9 @@
 package br.com.stockflow.application.DTOs;
 
-import br.com.stockflow.domain.entities.Perfil;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
 public record AlmoxarifeRequest(
         @NotBlank String nome,
@@ -12,7 +12,7 @@ public record AlmoxarifeRequest(
         String telefone,
         @Schema(description = "Obrigatória no cadastro; na edição, deixe vazia para manter a atual.")
         String senha,
-        @Schema(description = "ADMIN ou ALMOXARIFE. Se omitido no cadastro, assume ALMOXARIFE.")
-        Perfil perfil
+        @Schema(description = "ROLE_ADMIN ou ROLE_USER. Se omitido no cadastro, assume ROLE_USER.")
+        @Pattern(regexp = "ROLE_ADMIN|ROLE_USER") String role
 ) {
 }

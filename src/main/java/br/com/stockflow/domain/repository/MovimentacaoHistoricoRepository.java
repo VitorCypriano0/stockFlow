@@ -10,5 +10,4 @@ public interface MovimentacaoHistoricoRepository extends JpaRepository<Movimenta
 
     List<MovimentacaoHistorico> findAllByEmpresa_IdOrderByDataHoraDesc(Long empresaId);
 
-    List<MovimentacaoHistorico> findAllByEmpresaIsNull();
 }

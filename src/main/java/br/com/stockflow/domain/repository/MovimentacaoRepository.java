@@ -13,5 +13,4 @@ public interface MovimentacaoRepository extends JpaRepository<Movimentacao, Long
 
     Optional<Movimentacao> findByIdAndEmpresa_Id(Long id, Long empresaId);
 
-    List<Movimentacao> findAllByEmpresaIsNull();
 }

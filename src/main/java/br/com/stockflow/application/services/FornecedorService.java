@@ -2,37 +2,38 @@ package br.com.stockflow.application.services;
 
 import br.com.stockflow.application.DTOs.FornecedorRequest;
 import br.com.stockflow.application.DTOs.FornecedorResponse;
-import br.com.stockflow.domain.interfaces.UsuarioLogadoPort;
+import br.com.stockflow.domain.domainServices.FornecedorDomainService;
 import br.com.stockflow.domain.entities.Empresa;
 import br.com.stockflow.domain.entities.Fornecedor;
 import br.com.stockflow.domain.repository.EmpresaRepository;
 import br.com.stockflow.domain.repository.FornecedorRepository;
+import br.com.stockflow.domain.valueobject.CNPJ;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class FornecedorService {
 
-    private final FornecedorRepository repository;
-    private final EmpresaRepository empresaRepository;
-    private final UsuarioLogadoPort usuarioLogado;
+    @Autowired
+    private FornecedorRepository repository;
 
-    public FornecedorService(
-            FornecedorRepository repository,
-            EmpresaRepository empresaRepository,
-            UsuarioLogadoPort usuarioLogado
-    ) {
-        this.repository = repository;
-        this.empresaRepository = empresaRepository;
-        this.usuarioLogado = usuarioLogado;
-    }
+    @Autowired
+    private EmpresaRepository empresaRepository;
+
+    @Autowired
+    private AlmoxarifeService almoxarifeService;
+
+    @Autowired
+    private FornecedorDomainService fornecedorDomainService;
 
     @Transactional(readOnly = true)
     public List<FornecedorResponse> listar() {
-        return repository.findAllByEmpresa_IdOrderByNomeAsc(usuarioLogado.obter().empresaId()).stream()
+        Long empresaId = almoxarifeService.getAlmoxarifeLogado().empresaId();
+        return repository.findAllByEmpresa_IdOrderByNomeAsc(empresaId).stream()
                 .map(this::paraResposta)
                 .toList();
     }
@@ -44,25 +45,35 @@ public class FornecedorService {
 
     @Transactional
     public FornecedorResponse criar(FornecedorRequest requisicao) {
-        Long empresaId = usuarioLogado.obter().empresaId();
+        Long empresaId = almoxarifeService.getAlmoxarifeLogado().empresaId();
         Empresa empresa = empresaRepository.findById(empresaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Empresa não encontrada."));
-        String cnpj = cnpjNormalizado(requisicao.cnpj());
-        garantirCnpjLivre(cnpj, null, empresaId);
+        CNPJ cnpj = cnpjValidoOpcional(requisicao.cnpj());
+        fornecedorDomainService.validarUnicidade(null, cnpj, empresaId);
 
-        Fornecedor fornecedor = new Fornecedor();
-        fornecedor.setEmpresa(empresa);
-        preencher(fornecedor, requisicao, cnpj);
+        Fornecedor fornecedor = new Fornecedor(
+                Normalizador.textoObrigatorio(requisicao.nome()),
+                cnpj,
+                Normalizador.textoOpcional(requisicao.contato()),
+                Normalizador.textoOpcional(requisicao.telefone()),
+                emailOpcional(requisicao.email()),
+                empresa
+        );
         return paraResposta(repository.save(fornecedor));
     }
 
     @Transactional
     public FornecedorResponse atualizar(Long id, FornecedorRequest requisicao) {
         Fornecedor fornecedor = daEmpresaAtual(id);
-        Long empresaId = usuarioLogado.obter().empresaId();
-        String cnpj = cnpjNormalizado(requisicao.cnpj());
-        garantirCnpjLivre(cnpj, id, empresaId);
-        preencher(fornecedor, requisicao, cnpj);
+        CNPJ cnpj = cnpjValidoOpcional(requisicao.cnpj());
+        fornecedorDomainService.validarUnicidade(id, cnpj, fornecedor.getEmpresa().getId());
+        fornecedor.atualizarDados(
+                Normalizador.textoObrigatorio(requisicao.nome()),
+                cnpj,
+                Normalizador.textoOpcional(requisicao.contato()),
+                Normalizador.textoOpcional(requisicao.telefone()),
+                emailOpcional(requisicao.email())
+        );
         return paraResposta(repository.save(fornecedor));
     }
 
@@ -74,46 +85,28 @@ public class FornecedorService {
     }
 
     private Fornecedor daEmpresaAtual(Long id) {
-        return repository.findByIdAndEmpresa_Id(id, usuarioLogado.obter().empresaId())
+        Long empresaId = almoxarifeService.getAlmoxarifeLogado().empresaId();
+        return repository.findByIdAndEmpresa_Id(id, empresaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Fornecedor não encontrado."));
     }
 
-    private void garantirCnpjLivre(String cnpj, Long idAtual, Long empresaId) {
-        if (cnpj == null) {
-            return;
-        }
-        boolean cnpjEmUso = idAtual == null
-                ? repository.existsByCnpjIgnoreCaseAndEmpresa_Id(cnpj, empresaId)
-                : repository.existsByCnpjIgnoreCaseAndEmpresa_IdAndIdNot(cnpj, empresaId, idAtual);
-        if (cnpjEmUso) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta empresa já tem um fornecedor com este CNPJ.");
-        }
-    }
-
-    private String cnpjNormalizado(String cnpj) {
-        String digitos = Normalizador.somenteDigitos(cnpj);
-        if (digitos.isEmpty()) {
+    private CNPJ cnpjValidoOpcional(String valor) {
+        if (valor == null || valor.isBlank()) {
             return null;
         }
-        if (digitos.length() != 14) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O CNPJ deve ter 14 dígitos.");
-        }
-        return digitos;
+        return new CNPJ(valor);
     }
 
-    private void preencher(Fornecedor destino, FornecedorRequest origem, String cnpj) {
-        destino.setNome(Normalizador.textoObrigatorio(origem.nome()));
-        destino.setCnpj(cnpj);
-        destino.setContato(Normalizador.textoOpcional(origem.contato()));
-        destino.setTelefone(Normalizador.textoOpcional(origem.telefone()));
-        destino.setEmail(Normalizador.textoOpcional(origem.email()));
+    private String emailOpcional(String valor) {
+        String email = Normalizador.textoOpcional(valor);
+        return email == null ? null : Normalizador.email(email);
     }
 
     private FornecedorResponse paraResposta(Fornecedor fornecedor) {
         return new FornecedorResponse(
                 fornecedor.getId(),
                 fornecedor.getNome(),
-                fornecedor.getCnpj(),
+                fornecedor.getCnpj() == null ? null : fornecedor.getCnpj().valor(),
                 fornecedor.getContato(),
                 fornecedor.getTelefone(),
                 fornecedor.getEmail(),

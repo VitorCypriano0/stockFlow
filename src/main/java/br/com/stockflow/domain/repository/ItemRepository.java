@@ -17,5 +17,4 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
 
     Optional<Item> findByIdAndEmpresa_Id(Long id, Long empresaId);
 
-    List<Item> findAllByEmpresaIsNull();
 }

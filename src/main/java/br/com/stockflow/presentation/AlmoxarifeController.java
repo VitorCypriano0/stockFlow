@@ -7,6 +7,7 @@ import br.com.stockflow.application.services.AlmoxarifeService;
 import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,11 +25,8 @@ import org.springframework.web.bind.annotation.RestController;
 @SecurityRequirement(name = "bearerAuth")
 public class AlmoxarifeController {
 
-    private final AlmoxarifeService service;
-
-    public AlmoxarifeController(AlmoxarifeService service) {
-        this.service = service;
-    }
+    @Autowired
+    private AlmoxarifeService service;
 
     @GetMapping
     public List<AlmoxarifeResponse> listar() {

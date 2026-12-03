@@ -25,6 +25,13 @@ public class Empresa {
     private String nome;
 
     public Empresa(String nome) {
-        this.nome = nome;
+        setNome(nome);
+    }
+
+    public void setNome(String nome) {
+        if (nome == null || nome.isBlank()) {
+            throw new IllegalArgumentException("O nome da empresa é obrigatório.");
+        }
+        this.nome = nome.trim();
     }
 }

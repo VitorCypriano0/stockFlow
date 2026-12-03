@@ -3,6 +3,7 @@ package br.com.stockflow.application.services;
 import br.com.stockflow.application.DTOs.NcmResponse;
 import br.com.stockflow.domain.interfaces.ConsultaNcmPort;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -13,11 +14,8 @@ public class NcmService {
 
     private static final int LIMITE_RESULTADOS = 15;
 
-    private final ConsultaNcmPort consultaNcm;
-
-    public NcmService(ConsultaNcmPort consultaNcm) {
-        this.consultaNcm = consultaNcm;
-    }
+    @Autowired
+    private ConsultaNcmPort consultaNcm;
 
     public NcmResponse consultar(String codigo) {
         String digitos = exigirOitoDigitos(codigo);

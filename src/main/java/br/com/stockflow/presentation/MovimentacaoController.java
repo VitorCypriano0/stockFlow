@@ -6,6 +6,7 @@ import br.com.stockflow.application.services.MovimentacaoService;
 import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,11 +23,8 @@ import org.springframework.http.HttpStatus;
 @SecurityRequirement(name = "bearerAuth")
 public class MovimentacaoController {
 
-    private final MovimentacaoService service;
-
-    public MovimentacaoController(MovimentacaoService service) {
-        this.service = service;
-    }
+    @Autowired
+    private MovimentacaoService service;
 
     @GetMapping
     public List<MovimentacaoResponse> listar() {

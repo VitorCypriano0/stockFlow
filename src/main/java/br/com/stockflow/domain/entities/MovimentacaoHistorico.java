@@ -52,7 +52,27 @@ public class MovimentacaoHistorico {
     @Column(length = 1000)
     private String observacao;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "empresa_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "empresa_id", nullable = false)
     private Empresa empresa;
+
+    public MovimentacaoHistorico(Movimentacao movimentacao, String acao, Almoxarife responsavel) {
+        if (movimentacao == null || responsavel == null || acao == null || acao.isBlank()) {
+            throw new IllegalArgumentException("A auditoria precisa de movimentação, ação e responsável.");
+        }
+        if (movimentacao.getEmpresa() == null || responsavel.getEmpresa() == null
+                || !movimentacao.getEmpresa().getId().equals(responsavel.getEmpresa().getId())) {
+            throw new IllegalArgumentException("O responsável e a movimentação devem pertencer à mesma empresa.");
+        }
+        this.movimentacaoId = movimentacao.getId();
+        this.acao = acao;
+        this.tipo = movimentacao.getTipo().name();
+        this.itemNome = movimentacao.getItem().getNome();
+        this.quantidade = movimentacao.getQuantidade();
+        this.almoxarifeId = responsavel.getId();
+        this.almoxarifeNome = responsavel.getNome();
+        this.empresa = movimentacao.getEmpresa();
+        this.dataHora = LocalDateTime.now();
+        this.observacao = movimentacao.getObservacao();
+    }
 }

@@ -8,6 +8,7 @@ import br.com.stockflow.application.DTOs.LoginResponse;
 import br.com.stockflow.application.services.AutenticacaoService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,11 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    private final AutenticacaoService autenticacaoService;
-
-    public AuthController(AutenticacaoService autenticacaoService) {
-        this.autenticacaoService = autenticacaoService;
-    }
+    @Autowired
+    private AutenticacaoService autenticacaoService;
 
     /** Endpoint público do login; retorna o token JWT quando e-mail e senha são válidos. */
     @PostMapping("/login")

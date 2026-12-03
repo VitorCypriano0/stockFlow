@@ -6,39 +6,34 @@ import br.com.stockflow.application.DTOs.EmpresaAdministradorRequest;
 import br.com.stockflow.application.DTOs.EmpresaAdministradorResponse;
 import br.com.stockflow.application.DTOs.LoginRequest;
 import br.com.stockflow.application.DTOs.LoginResponse;
-import br.com.stockflow.domain.interfaces.UsuarioLogadoPort;
 import br.com.stockflow.domain.entities.Almoxarife;
 import br.com.stockflow.domain.repository.AlmoxarifeRepository;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AutenticacaoService {
 
-    private final AlmoxarifeRepository almoxarifeRepository;
-    private final TokenService tokenService;
-    private final PasswordEncoder passwordEncoder;
-    private final UsuarioLogadoPort usuarioLogado;
-    private final CadastroEmpresaService cadastroEmpresa;
+    @Autowired
+    private AlmoxarifeRepository almoxarifeRepository;
 
-    public AutenticacaoService(
-            AlmoxarifeRepository almoxarifeRepository,
-            TokenService tokenService,
-            PasswordEncoder passwordEncoder,
-            UsuarioLogadoPort usuarioLogado,
-            CadastroEmpresaService cadastroEmpresa
-    ) {
-        this.almoxarifeRepository = almoxarifeRepository;
-        this.tokenService = tokenService;
-        this.passwordEncoder = passwordEncoder;
-        this.usuarioLogado = usuarioLogado;
-        this.cadastroEmpresa = cadastroEmpresa;
-    }
+    @Autowired
+    private TokenService tokenService;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private AlmoxarifeService almoxarifeService;
+
+    @Autowired
+    private CadastroEmpresaService cadastroEmpresa;
 
     @Transactional
     public LoginResponse entrar(LoginRequest requisicao) {
@@ -68,14 +63,14 @@ public class AutenticacaoService {
 
     @Transactional(readOnly = true)
     public AlmoxarifeResponse perfilDoUsuarioLogado() {
-        Long id = usuarioLogado.obter().id();
+        Long id = almoxarifeService.getAlmoxarifeLogado().id();
         Almoxarife almoxarife = almoxarifeRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Almoxarife autenticado não encontrado."));
         return AlmoxarifeService.paraResposta(almoxarife);
     }
 
     public void sair() {
-        AlmoxarifeAutenticado atual = usuarioLogado.obter();
+        AlmoxarifeAutenticado atual = almoxarifeService.getAlmoxarifeLogado();
         if (atual.tokenId() != null) {
             tokenService.revogar(atual.tokenId());
         }

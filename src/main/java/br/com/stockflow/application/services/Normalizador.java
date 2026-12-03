@@ -29,12 +29,12 @@ final class Normalizador {
     }
 
     /** Valida o CPF e devolve apenas os 11 dígitos. */
-    static String cpfValido(String cpf) {
-        String valor = textoObrigatorio(cpf);
-        if (!CPF.ehValido(valor)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um CPF válido.");
+    static CPF cpfValido(String cpf) {
+        try {
+            return new CPF(textoObrigatorio(cpf));
+        } catch (IllegalArgumentException erro) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, erro.getMessage(), erro);
         }
-        return new CPF(valor).valor();
     }
 
     static void exigirSenhaForte(String senha) {

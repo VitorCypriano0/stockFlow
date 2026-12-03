@@ -1,7 +1,6 @@
 package br.com.stockflow.application.DTOs;
 
 import br.com.stockflow.domain.entities.Almoxarife;
-import br.com.stockflow.domain.entities.Perfil;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.security.core.GrantedAuthority;
@@ -12,7 +11,7 @@ public record AlmoxarifeAutenticado(
         Long id,
         String email,
         Long empresaId,
-        Perfil perfil,
+        String role,
         Long tokenId
 ) {
     public static AlmoxarifeAutenticado de(Almoxarife almoxarife, Long tokenId) {
@@ -20,13 +19,13 @@ public record AlmoxarifeAutenticado(
                 almoxarife.getId(),
                 almoxarife.getEmail(),
                 almoxarife.getEmpresa().getId(),
-                almoxarife.getPerfil(),
+                almoxarife.getRole(),
                 tokenId
         );
     }
 
     public boolean administrador() {
-        return perfil == Perfil.ADMIN;
+        return "ROLE_ADMIN".equals(role);
     }
 
     public Collection<? extends GrantedAuthority> authorities() {

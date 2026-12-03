@@ -9,9 +9,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface AlmoxarifeRepository extends JpaRepository<Almoxarife, Long> {
 
-    boolean existsByCpfIgnoreCase(String cpf);
+    boolean existsByCpf_Cpf(String cpf);
 
-    boolean existsByCpfIgnoreCaseAndIdNot(String cpf, Long id);
+    boolean existsByCpf_CpfAndIdNot(String cpf, Long id);
 
     boolean existsByEmailIgnoreCase(String email);
 
@@ -24,8 +24,6 @@ public interface AlmoxarifeRepository extends JpaRepository<Almoxarife, Long> {
     List<Almoxarife> findAllByEmpresa_IdOrderByNomeAsc(Long empresaId);
 
     Optional<Almoxarife> findByIdAndEmpresa_Id(Long id, Long empresaId);
-
-    List<Almoxarife> findAllByEmpresaIsNull();
 
     Optional<Almoxarife> findFirstByRoleAndAtivoTrueOrderByIdAsc(String role);
 }
