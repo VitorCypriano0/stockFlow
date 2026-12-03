@@ -35,8 +35,9 @@ public class SecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
-                        .requestMatchers(HttpMethod.POST,
-                                "/api/auth/login", "/api/auth/registrar", "/api/bootstrap/admin").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/registrar").permitAll()
+                        // O cliente JavaFX usa esta rota no bootstrap; a chave é validada pelo serviço.
+                        .requestMatchers(HttpMethod.POST, "/api/bootstrap/admin").permitAll()
                         .requestMatchers(
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",

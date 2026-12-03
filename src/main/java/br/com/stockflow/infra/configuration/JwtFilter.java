@@ -34,6 +34,7 @@ public class JwtFilter extends OncePerRequestFilter {
             return true;
         }
 
+        // A chamada JavaFX de bootstrap não usa JWT; a API valida a chave de bootstrap.
         return HttpMethod.POST.matches(request.getMethod())
                 && (path.equals("/api/auth/login")
                 || path.equals("/api/auth/registrar")
